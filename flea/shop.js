@@ -1,5 +1,26 @@
 const WALLET = 30;
 const VOTER_KEY = "flea-voter-id";
+const EXAMPLE_ID = "example-xiaozhi";
+const TEACHER = {
+  id: "teacher|cheung",
+  klass: "老師",
+  no: "",
+  name: "張老師",
+  shopName: "老師示範檔",
+  example: true,
+};
+const EXAMPLE_ITEM = {
+  id: EXAMPLE_ID,
+  studentId: TEACHER.id,
+  title: "3D列印小志",
+  price: "30",
+  blurb: "全新校服小志，約高9厘米",
+  detail: "小志穿志蓮校服，雙手叉腰，站在圓形底座上。這件用3D列印造成，約高9厘米。全新，可以擺在枱面。",
+  condition: "全新",
+  photo: "assets/example-xiaozhi.jpg",
+  poster: "assets/example-xiaozhi-poster.jpg",
+  example: true,
+};
 
 const state = {
   view: "gate",
@@ -54,7 +75,12 @@ function votedRow(itemId) {
 }
 
 function sellerById(id) {
+  if (id === TEACHER.id) return TEACHER;
   return state.sellers.find((row) => row.id === id) || null;
+}
+
+function isExample(item) {
+  return !!(item && (item.example || item.id === EXAMPLE_ID || item.studentId === TEACHER.id));
 }
 
 let apiBase = "";
@@ -160,16 +186,26 @@ function sellersHtml() {
     </button>`).join("");
   return `
     <main class="wrap">
-      ${header("14 個攤檔", "撳一個同學，就見到佢的貨。你只可以投票，不可以改。")}
+      ${header("14 個攤檔", "張老師的例子只可以睇。同學的貨先可以投票，不可以改。")}
       ${walletHtml()}
       ${banner()}
       <section class="panel">
+        <button class="who example" type="button" data-seller="${esc(TEACHER.id)}">
+          <span class="who-tag">例子</span>
+          <span class="who-copy">
+            <span class="who-name">張老師</span>
+            <span class="who-no">只可以睇，不能投票</span>
+          </span>
+        </button>
         <div class="who-grid">${cards}</div>
       </section>
     </main>`;
 }
 
 function voteButton(item) {
+  if (isExample(item)) {
+    return `<p class="look-only">只供睇，不能投票</p>`;
+  }
   if (state.voter && item.studentId === state.voter.id) {
     return `<button class="btn vote-tile" type="button" disabled>不能投給自己</button>`;
   }
@@ -197,17 +233,24 @@ function productCard(item) {
       <div class="tile-pic">${pic}</div>
       <span class="tile-name">${esc(item.title)}</span>
       <span class="tile-price">${esc(priceLabel(item.price))}</span>
-      ${voteButton(item)}
+      ${isExample(item) ? voteButton(item) : ""}
+      ${item.blurb ? `<span class="tile-blurb">${esc(item.blurb)}</span>` : ""}
+      ${item.example && item.detail ? `<p class="tile-detail">${esc(item.detail)}</p>` : ""}
+      ${item.example && item.poster ? `<img class="example-poster" alt="海報" src="${esc(item.poster)}">` : ""}
+      ${isExample(item) ? "" : voteButton(item)}
     </article>`;
 }
 
 function stallHtml() {
   const seller = sellerById(state.sellerId);
-  const rows = state.items.filter((item) => item.studentId === state.sellerId);
+  const rows = seller && seller.example
+    ? [EXAMPLE_ITEM]
+    : state.items.filter((item) => item.studentId === state.sellerId);
   const title = seller ? seller.name : "攤檔";
-  const line = seller ? `${seller.klass}　${seller.no} 號` : "";
+  const line = !seller ? "" : seller.example ? "例子 · 不能投票" : `${seller.klass}　${seller.no} 號`;
+  const shelfClass = seller && seller.example ? "shelf buyer-shelf look-shelf" : "shelf buyer-shelf";
   const goods = rows.length
-    ? `<div class="shelf buyer-shelf">${rows.map(productCard).join("")}</div>`
+    ? `<div class="${shelfClass}">${rows.map(productCard).join("")}</div>`
     : `<p class="lead">這位同學未放貨。</p>`;
   return `
     <main class="wrap">
@@ -390,6 +433,11 @@ async function refreshMarket(quiet) {
 
 async function castVote(action) {
   if (!state.voter || state.busy || !state.productId) return;
+  if (state.productId === EXAMPLE_ID) {
+    state.error = "老師的例子只可以睇，不能投票。";
+    render();
+    return;
+  }
   state.busy = true;
   state.error = "";
   state.note = "";

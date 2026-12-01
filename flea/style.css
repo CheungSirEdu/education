@@ -196,6 +196,32 @@ a.text-btn {
   line-height: 1.3;
   white-space: normal;
 }
+.tile-blurb {
+  display: block;
+  margin: 0 12px 8px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.tile-detail {
+  margin: 0 12px 10px;
+  line-height: 1.55;
+}
+.example-poster {
+  width: calc(100% - 20px);
+  max-height: 460px;
+  margin: 0 10px 8px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #efe6d6;
+}
+.look-only {
+  margin: 0 12px 14px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.shelf.buyer-shelf.look-shelf {
+  grid-template-columns: minmax(0, 640px);
+}
 .buyer-shelf { grid-template-columns: 1fr; }
 @media (min-width: 720px) {
   .buyer-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
