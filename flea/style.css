@@ -143,7 +143,6 @@ h2 {
 }
 .who-copy { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .example .who-name { font-size: 28px; }
-.front-link { color: var(--green); font-weight: 800; }
 .logo-download {
   margin-top: 14px;
   width: auto;

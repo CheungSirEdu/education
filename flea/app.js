@@ -242,7 +242,6 @@ function publicItem(item) {
   };
 }
 
-let frontOk = false;
 let apiBase = "";
 
 async function loadApiBase() {
@@ -258,15 +257,6 @@ async function loadApiBase() {
 
 function apiUrl(path) {
   return apiBase + path;
-}
-
-async function probeFront() {
-  try {
-    const res = await fetch(apiUrl("/api/roster"), { cache: "no-store" });
-    frontOk = res.ok;
-  } catch (err) {
-    frontOk = false;
-  }
 }
 
 async function publishStall() {
@@ -329,7 +319,6 @@ function homeHtml() {
         <div>
           <p class="eyebrow">佛教志蓮小學</p>
           <h1>第二學段跳蚤市場</h1>
-          ${frontOk ? `<p class="lead"><a class="front-link" href="shop.html">買家前台</a></p>` : ""}
           <a class="btn-ghost logo-download" href="assets/logo-full.png" download="佛教志蓮小學標誌.png" target="_blank" rel="noopener">下載學校標誌</a>
         </div>
       </header>
@@ -1262,7 +1251,6 @@ async function removeItem(id) {
 
 async function main() {
   await loadApiBase();
-  await probeFront();
   await loadCounts();
   render();
 }
