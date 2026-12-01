@@ -144,6 +144,11 @@ h2 {
 .who-copy { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .example .who-name { font-size: 28px; }
 .front-link { color: var(--green); font-weight: 800; }
+.logo-download {
+  margin-top: 14px;
+  width: auto;
+  flex: none;
+}
 
 .wallet {
   display: flex;
@@ -715,6 +720,7 @@ a.btn-ghost {
   .mall-price { font-size: 34px; }
   .actions > * { flex-basis: 100%; }
   .photo-actions { grid-template-columns: 1fr; }
+  .logo-download { width: 100%; }
 }
 @media (max-width: 420px) {
   .wrap { width: min(1120px, calc(100% - 20px)); }

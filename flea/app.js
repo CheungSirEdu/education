@@ -329,8 +329,8 @@ function homeHtml() {
         <div>
           <p class="eyebrow">佛教志蓮小學</p>
           <h1>第二學段跳蚤市場</h1>
-          <p class="lead">請按自己的名字上架貨品。如要查看例子，請先按張老師。</p>
           ${frontOk ? `<p class="lead"><a class="front-link" href="shop.html">買家前台</a>　同學用 30 積分投票</p>` : ""}
+          <a class="btn-ghost logo-download" href="assets/logo-full.png" download="佛教志蓮小學標誌.png" target="_blank" rel="noopener">下載學校標誌</a>
         </div>
       </header>
       <section class="panel">
@@ -405,7 +405,6 @@ function stallHtml() {
       <div class="actions">
         <button class="btn" type="button" id="save-shop">儲存攤檔</button>
         <button class="btn-ghost" type="button" id="cancel-shop">取消</button>
-        <a class="btn-ghost" href="assets/logo-full.png" download="佛教志蓮小學標誌.png" target="_blank" rel="noopener">下載學校標誌</a>
       </div>
       ${msg()}
     </section>` : msg();
