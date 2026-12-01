@@ -17,8 +17,11 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
 body {
   min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
   color: var(--ink);
   font-family: "PingFang HK", "PingFang TC", "Heiti TC", "Noto Sans TC", sans-serif;
   background:
@@ -51,6 +54,7 @@ img { max-width: 100%; display: block; }
   align-items: center;
   margin-bottom: 22px;
 }
+.top > div { min-width: 0; }
 .mark {
   width: 76px;
   height: 76px;
@@ -180,6 +184,14 @@ a.text-btn {
   justify-content: center;
   text-decoration: none;
 }
+.login-form { display: grid; gap: 6px; max-width: 440px; }
+.login-form select,
+.login-form input[type="text"] { font-size: 22px; min-height: 56px; }
+.vote-tile { width: calc(100% - 20px); margin: 0 10px 12px; min-height: 52px; font-size: 18px; }
+.buyer-shelf { grid-template-columns: 1fr; }
+@media (min-width: 720px) {
+  .buyer-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .class-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .class-picks button {
   min-height: 108px;
@@ -252,6 +264,7 @@ input[type="text"], input[type="number"], select, textarea {
   border: 1px solid var(--line);
   background: #fff;
   font-size: 16px;
+  scroll-margin: 30vh;
 }
 input[type="text"], input[type="number"], select {
   min-height: 48px;
@@ -308,18 +321,45 @@ a.btn-ghost {
   font-weight: 700;
 }
 .file {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
-  padding: 0 16px;
+  overflow: hidden;
+  min-height: 52px;
+  padding: 10px 16px;
   border-radius: 14px;
   border: 1px dashed var(--green);
   background: rgba(110, 174, 69, 0.08);
   color: var(--green-deep);
   font-weight: 700;
+  text-align: center;
+  line-height: 1.25;
+  touch-action: manipulation;
 }
-.file input { display: none; }
+.file.cam {
+  background: var(--green);
+  color: #fff;
+  border-style: solid;
+}
+.file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+.photo-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.photo-actions .file { width: 100%; }
+.form-h { margin-top: 18px; }
 
 .note, .error {
   margin-top: 12px;
@@ -345,7 +385,7 @@ a.btn-ghost {
 }
 .bar .actions > * {
   flex: 0 0 auto;
-  white-space: nowrap;
+  white-space: normal;
 }
 .me {
   display: flex;
@@ -596,6 +636,19 @@ a.btn-ghost {
 .shop-line { margin: 0 0 4px; font-size: 18px; }
 .sold { margin: 0; color: var(--muted); }
 
+@media (max-width: 1024px) {
+  .product-top { grid-template-columns: 1fr; }
+}
+@media (max-width: 1024px) and (orientation: landscape) and (min-width: 900px) {
+  .product-top { grid-template-columns: minmax(0, 1.05fr) minmax(240px, 0.95fr); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .product-top { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 12px; }
+  .stage { aspect-ratio: auto; height: 68vh; }
+  .stage img { width: 100%; height: 100%; object-fit: contain; }
+  .photo-actions { grid-template-columns: 1fr 1fr; }
+  .sheet { padding: 12px; }
+}
 @media (max-width: 860px) {
   .work { grid-template-columns: 1fr; }
   .row-2 { grid-template-columns: 1fr; }
@@ -606,10 +659,11 @@ a.btn-ghost {
   .bar .actions > * { flex: 1 1 0; }
 }
 @media (max-width: 720px) {
-  .product-top { grid-template-columns: 1fr; }
   .shop-banner { align-items: flex-start; }
   .shop-banner .mark { width: 56px; height: 56px; }
   .mall-price { font-size: 34px; }
+  .actions > * { flex-basis: 100%; }
+  .photo-actions { grid-template-columns: 1fr; }
 }
 @media (max-width: 420px) {
   .wrap { width: min(1120px, calc(100% - 20px)); }
@@ -618,6 +672,7 @@ a.btn-ghost {
   .bar .actions > * { flex: 1 1 100%; white-space: normal; }
   .who-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .buyer-shelf { grid-template-columns: 1fr; }
   .wallet { align-items: flex-start; }
   .wallet b { font-size: 40px; }
   .class-picks button { min-height: 88px; font-size: 32px; }

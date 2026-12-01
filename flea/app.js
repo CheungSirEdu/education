@@ -364,13 +364,13 @@ function stallHtml() {
     <section class="panel">
       <h2>編輯攤檔</h2>
       <label for="shopName">攤檔名稱 <span class="hint">買家會見到</span></label>
-      <input id="shopName" type="text" maxlength="16" placeholder="例如 故事小店" value="${esc(me.shopName || "")}">
+      <input id="shopName" type="text" maxlength="16" enterkeyhint="done" autocomplete="off" placeholder="例如 故事小店" value="${esc(me.shopName || "")}">
       <label for="shopIntro">攤檔介紹</label>
-      <textarea id="shopIntro" maxlength="80" placeholder="例如 歡迎用積分換故事書">${esc(me.intro || "")}</textarea>
+      <textarea id="shopIntro" maxlength="80" enterkeyhint="done" placeholder="例如 歡迎用積分換故事書">${esc(me.intro || "")}</textarea>
       <div class="actions">
         <button class="btn" type="button" id="save-shop">儲存攤檔</button>
         <button class="btn-ghost" type="button" id="cancel-shop">取消</button>
-        <a class="btn-ghost" href="assets/logo-full.png" download="佛教志蓮小學標誌.png">下載學校標誌</a>
+        <a class="btn-ghost" href="assets/logo-full.png" download="佛教志蓮小學標誌.png" target="_blank" rel="noopener">下載學校標誌</a>
       </div>
       ${msg()}
     </section>` : msg();
@@ -431,22 +431,28 @@ function productHtml() {
     ? `<div class="stage"><img alt="${esc(record.title || "貨品")}" src="${current.src}"></div>`
     : `<div class="stage empty-stage"><span class="hint">未有相片</span></div>`;
   const tools = editing ? `
+    <div class="photo-actions">
+      <label class="file cam">影相<input id="photo-cam" type="file" accept="image/*" capture="environment"></label>
+      <label class="file">從相簿揀<input id="photo" type="file" accept="image/*"></label>
+    </div>
+    <div class="photo-actions">
+      <label class="file cam">影海報<input id="own-cam" type="file" accept="image/*" capture="environment"></label>
+      <label class="file">從相簿揀海報<input id="own" type="file" accept="image/*"></label>
+    </div>
     <div class="actions">
-      <label class="file">上載相片<input id="photo" type="file" accept="image/*"></label>
       <button class="btn" type="button" id="ai" ${state.busy ? "disabled" : ""}>${state.busy === "ai" ? "AI 美化中…" : "AI 美化相片"}</button>
       <button class="btn-ghost" type="button" id="make" ${state.busy ? "disabled" : ""}>用這張相整海報</button>
-      <label class="file">上載自己整的海報<input id="own" type="file" accept="image/*"></label>
-      <a class="btn-ghost" href="assets/logo-full.png" download="佛教志蓮小學標誌.png">下載學校標誌</a>
+      <a class="btn-ghost" href="assets/logo-full.png" download="佛教志蓮小學標誌.png" target="_blank" rel="noopener">下載學校標誌</a>
       ${record.poster ? `<button class="btn-ghost" type="button" id="down-draft">下載海報</button>` : ""}
     </div>
-    <p class="fine">海報會有物品相、價錢、佛教志蓮小學同學校標誌。AI 美化只整理背景同光線，貨品保持原樣。</p>` : "";
+    <p class="fine">「影相」開相機，「從相簿揀」用已有的相。海報會有物品相、價錢、佛教志蓮小學同學校標誌。AI 美化只整理背景同光線，貨品保持原樣。</p>` : "";
   const titleBlock = editing ? `
     <label for="title">物品名稱</label>
-    <input id="title" type="text" maxlength="24" placeholder="例如 故事書" value="${esc(record.title)}">
+    <input id="title" type="text" maxlength="24" enterkeyhint="done" autocomplete="off" placeholder="例如 故事書" value="${esc(record.title)}">
     <label for="price">價錢 <span class="hint">用積分</span></label>
-    <input id="price" type="text" inputmode="numeric" maxlength="12" placeholder="例如 15" value="${esc(record.price)}">
+    <input id="price" type="text" inputmode="numeric" maxlength="12" enterkeyhint="done" autocomplete="off" placeholder="例如 15" value="${esc(record.price)}">
     <label for="blurb">一句介紹</label>
-    <input id="blurb" type="text" maxlength="40" placeholder="例如 九成新，頁面齊" value="${esc(record.blurb)}">
+    <input id="blurb" type="text" maxlength="40" enterkeyhint="done" autocomplete="off" placeholder="例如 九成新，頁面齊" value="${esc(record.blurb)}">
     <label for="condition">狀況</label>
     <select id="condition">
       <option value=""${record.condition ? "" : " selected"}>未選</option>
@@ -469,7 +475,8 @@ function productHtml() {
       <li>${esc(shopTitle(me))}</li>
     </ul>`;
   const detailBlock = editing ? `
-    <textarea id="detail" maxlength="300" placeholder="寫清楚這件貨的樣子、新舊、有什麼配件" aria-label="商品簡介">${esc(record.detail)}</textarea>` : (
+    <h2 class="form-h">商品簡介</h2>
+    <textarea id="detail" maxlength="300" enterkeyhint="done" placeholder="寫清楚這件貨的樣子、新舊、有什麼配件" aria-label="商品簡介">${esc(record.detail)}</textarea>` : (
     record.detail && record.detail.trim()
       ? `<p class="prose">${esc(record.detail)}</p>`
       : `<p class="empty">未寫介紹。</p>`
@@ -515,16 +522,17 @@ function productHtml() {
           </div>
           <div class="buy">
             ${titleBlock}
+            ${editing ? detailBlock : ""}
             ${msg()}
             ${buyerActions}
           </div>
         </div>
       </section>
-      <section class="sheet block">
+      ${editing ? "" : `<section class="sheet block">
         <h2>商品簡介</h2>
         ${detailBlock}
-      </section>
-      <section class="sheet block about-shop">
+      </section>`}
+      ${editing ? "" : `<section class="sheet block about-shop">
         <h2>關於這個攤檔</h2>
         <p class="shop-line"><strong>${esc(shopTitle(me))}</strong></p>
         <p class="sold">${esc(sellerLine(me))}</p>
@@ -532,8 +540,8 @@ function productHtml() {
         <div class="actions">
           <button class="btn-ghost" type="button" id="enter-stall">進入攤檔</button>
         </div>
-      </section>
-      ${more}
+      </section>`}
+      ${editing ? "" : more}
     </main>`;
 }
 
@@ -597,10 +605,19 @@ function bind() {
     const el = app.querySelector("#" + id);
     if (el) el.addEventListener("input", () => { state.draft[id] = el.value; });
   }
-  const photo = app.querySelector("#photo");
-  if (photo) photo.addEventListener("change", () => onPhoto(photo.files[0]));
-  const own = app.querySelector("#own");
-  if (own) own.addEventListener("change", () => onOwnPoster(own.files[0]));
+  for (const id of ["photo", "photo-cam"]) {
+    const input = app.querySelector("#" + id);
+    if (input) input.addEventListener("change", () => onPhoto(input.files && input.files[0]));
+  }
+  for (const id of ["own", "own-cam"]) {
+    const input = app.querySelector("#" + id);
+    if (input) input.addEventListener("change", () => onOwnPoster(input.files && input.files[0]));
+  }
+  app.querySelectorAll("input[type=text], textarea").forEach((el) => {
+    el.addEventListener("focus", () => {
+      window.setTimeout(() => el.scrollIntoView({ block: "center", inline: "nearest" }), 280);
+    });
+  });
   const ai = app.querySelector("#ai");
   if (ai) ai.addEventListener("click", () => { captureDraft(); beautify(); });
   const make = app.querySelector("#make");
@@ -801,16 +818,63 @@ async function openStudent(id) {
   render();
 }
 
+function imageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("decode"));
+    };
+    image.src = url;
+  });
+}
+
+async function decodeFile(file) {
+  try {
+    return await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch (err) {
+    try {
+      return await createImageBitmap(file);
+    } catch (again) {
+      return imageFromFile(file);
+    }
+  }
+}
+
+function photoReadError(file) {
+  const kind = ((file && file.type) || "").toLowerCase();
+  const name = ((file && file.name) || "").toLowerCase();
+  if (kind.includes("heic") || kind.includes("heif") || name.endsWith(".heic") || name.endsWith(".heif")) {
+    return "這張是 HEIC。請直接影相，或在相簿轉成 JPEG 再上載。";
+  }
+  return "這張相片讀不到。請再影一張，或從相簿揀 JPEG。";
+}
+
 async function fileToDataUrl(file, edge, quality) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const ctx = canvas.getContext("2d");
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", quality);
+  if (!file) throw new Error("沒有相片");
+  if (file.size > 20 * 1024 * 1024) throw new Error("這張相太大。請影近一點，或揀細一張。");
+  const bitmap = await decodeFile(file);
+  try {
+    const width = bitmap.width;
+    const height = bitmap.height;
+    if (!width || !height) throw new Error("empty");
+    const scale = Math.min(1, edge / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const ctx = canvas.getContext("2d", { alpha: false });
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", quality);
+  } finally {
+    if (bitmap.close) bitmap.close();
+  }
 }
 
 async function onPhoto(file) {
@@ -824,7 +888,9 @@ async function onPhoto(file) {
     state.shot = 0;
     state.note = "相片已放好。可以 AI 美化，或者直接整海報。";
   } catch (err) {
-    state.error = "這張相片讀不到，請再選一張。";
+    state.error = err && err.message && err.message.indexOf("太大") >= 0
+      ? err.message
+      : photoReadError(file);
   }
   render();
 }
@@ -839,7 +905,9 @@ async function onOwnPoster(file) {
     state.shot = 1;
     state.note = "已用你自己整的海報。撳儲存就放到這件貨。";
   } catch (err) {
-    state.error = "這張海報讀不到，請再選一張。";
+    state.error = err && err.message && err.message.indexOf("太大") >= 0
+      ? err.message
+      : photoReadError(file);
   }
   render();
 }
@@ -1039,21 +1107,55 @@ async function saveItem() {
   render();
 }
 
+function dataUrlToBlob(dataUrl) {
+  const comma = dataUrl.indexOf(",");
+  const meta = dataUrl.slice(0, comma);
+  const body = dataUrl.slice(comma + 1);
+  const mime = (meta.match(/data:([^;]+)/) || [])[1] || "image/jpeg";
+  const binary = atob(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+function fallbackDownload(href, filename) {
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+function savePicture(href, filename) {
+  if (!href) return;
+  const name = filename.endsWith(".jpg") || filename.endsWith(".png") ? filename : filename + ".jpg";
+  if (href.startsWith("data:") && navigator.share && navigator.canShare) {
+    try {
+      const blob = dataUrlToBlob(href);
+      const file = new File([blob], name, { type: blob.type || "image/jpeg" });
+      if (navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: name }).catch((err) => {
+          if (!err || err.name !== "AbortError") fallbackDownload(href, name);
+        });
+        return;
+      }
+    } catch (err) {
+      /* 這部機分享唔到，改為下載。 */
+    }
+  }
+  fallbackDownload(href, name);
+}
+
 function downloadItem(id) {
   const item = state.items.find((row) => row.id === id);
-  if (!item || !item.poster) return;
-  const link = document.createElement("a");
-  link.href = item.poster;
-  link.download = `${state.me.klass}${state.me.no}-${item.title}-海報.jpg`;
-  link.click();
+  if (!item || !item.poster || !state.me) return;
+  savePicture(item.poster, `${state.me.klass}${state.me.no}-${item.title}-海報.jpg`);
 }
 
 function downloadDraftPoster() {
   if (!state.draft.poster || !state.me) return;
-  const link = document.createElement("a");
-  link.href = state.draft.poster;
-  link.download = `${state.me.klass}${state.me.no}-${state.draft.title || "海報"}-海報.jpg`;
-  link.click();
+  savePicture(state.draft.poster, `${state.me.klass}${state.me.no}-${state.draft.title || "海報"}-海報.jpg`);
 }
 
 async function removeItem(id) {
