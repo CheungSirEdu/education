@@ -7,6 +7,8 @@ const TEACHER = {
   no: "",
   name: "張老師",
   shopName: "老師示範檔",
+  intro: "先看橫額，再按「查看貨品」。",
+  banner: "assets/example-stall-banner.jpg",
   example: true,
 };
 const EXAMPLE_ITEM = {
@@ -247,7 +249,7 @@ function coverHtml() {
   const seller = sellerById(state.sellerId);
   const cover = state.cover || {};
   const title = seller ? seller.name : "攤檔";
-  const line = seller ? `${seller.klass}　${seller.no} 號` : "";
+  const line = !seller ? "" : seller.example ? "例子 · 不能投票" : `${seller.klass}　${seller.no} 號`;
   const shop = cover.shopName ? `　${cover.shopName}` : "";
   const image = cover.banner
     ? `<img class="stall-banner" alt="攤檔橫額" src="${esc(cover.banner)}">`
@@ -290,7 +292,7 @@ function stallHtml() {
       ${walletHtml()}
       ${banner()}
       <div class="crumb">
-        <button type="button" id="back-cover">${seller && seller.example ? "14 個攤檔" : "返回橫額"}</button>
+        <button type="button" id="back-cover">返回橫額</button>
         <span class="crumb-now">${esc(title)}</span>
       </div>
       <section class="panel">
@@ -365,16 +367,9 @@ function bind() {
   });
   const backCover = document.querySelector("#back-cover");
   if (backCover) backCover.addEventListener("click", () => {
-    const seller = sellerById(state.sellerId);
     state.error = "";
     state.note = "";
-    if (seller && seller.example) {
-      state.view = "sellers";
-      state.sellerId = "";
-      state.cover = null;
-    } else {
-      state.view = "cover";
-    }
+    state.view = "cover";
     render();
   });
   const enterGoods = document.querySelector("#enter-goods");
@@ -453,8 +448,12 @@ async function openSeller(id) {
   state.error = "";
   state.note = "";
   if (seller.example) {
-    state.view = "stall";
-    state.cover = null;
+    state.view = "cover";
+    state.cover = {
+      shopName: seller.shopName || "",
+      intro: seller.intro || "",
+      banner: seller.banner || "",
+    };
     render();
     return;
   }

@@ -23,6 +23,7 @@ const TEACHER = {
   example: true,
   shopName: "老師示範檔",
   intro: "這是老師的例子。攤檔要有名稱、介紹和橫額。貨品要有相片和價錢。",
+  banner: "assets/example-stall-banner.jpg",
 };
 const EXAMPLE_ID = "example-xiaozhi";
 
@@ -823,7 +824,7 @@ async function openStudent(id) {
     ...student,
     shopName: saved?.shopName || student.shopName || "",
     intro: saved?.intro || student.intro || "",
-    banner: saved?.banner || "",
+    banner: saved?.banner || student.banner || "",
   };
   state.view = "stall";
   state.editing = false;
