@@ -22,7 +22,7 @@ const TEACHER = {
   id: "teacher|cheung",
   example: true,
   shopName: "老師示範檔",
-  intro: "這是老師的例子。一件貨要有相片、價錢同海報，同學先可以賣。",
+  intro: "這是老師的例子。一件貨品須有相片、價錢和海報，同學才可以出售。",
 };
 const EXAMPLE_ID = "example-xiaozhi";
 
@@ -291,7 +291,7 @@ async function publishStall() {
 function syncNote(result, whenSynced) {
   if (result === "synced") return whenSynced;
   if (result === "local") return "已儲存在這部電腦。";
-  return "已儲存在這部電腦。前台未更新到。";
+  return "已儲存在這部電腦。前台尚未更新。";
 }
 
 function render() {
@@ -313,7 +313,7 @@ function homeHtml() {
     <button class="who" type="button" data-open="${esc(student.id)}">
       <span class="who-name">${esc(student.name)}</span>
       <span class="who-class">${esc(student.klass)}　${esc(student.no)} 號</span>
-      <span class="who-no">${count ? "已放 " + count + " 件" : "撳入去放貨"}</span>
+      <span class="who-no">${count ? "已上架 " + count + " 件" : "按此上架"}</span>
     </button>`;
   }).join("");
   return `
@@ -323,7 +323,7 @@ function homeHtml() {
         <div>
           <p class="eyebrow">佛教志蓮小學</p>
           <h1>第二學段跳蚤市場</h1>
-          <p class="lead">撳自己的名字，就可以放貨。想睇例子，先撳張老師。</p>
+          <p class="lead">請按自己的名字上架貨品。如要查看例子，請先按張老師。</p>
           ${frontOk ? `<p class="lead"><a class="front-link" href="shop.html">買家前台</a>　同學用 30 積分投票</p>` : ""}
         </div>
       </header>
@@ -332,7 +332,7 @@ function homeHtml() {
           <span class="who-tag">例子</span>
           <span class="who-copy">
             <span class="who-name">張老師</span>
-            <span class="who-no">撳入去睇點樣賣一件貨</span>
+            <span class="who-no">按此查看如何出售一件貨品</span>
           </span>
         </button>
         <div class="who-grid">${cards}</div>
@@ -344,7 +344,7 @@ function tileHtml(item, editing) {
   const src = item.pretty || item.photo || item.poster || "";
   const pic = src
     ? `<img alt="${esc(item.title)}" src="${src}">`
-    : `<span class="hint">未有相</span>`;
+    : `<span class="hint">尚未有相片</span>`;
   return `
     <article class="tile">
       <button class="tile-hit" type="button" data-item="${esc(item.id)}" data-go="${editing ? "edit" : "view"}">
@@ -365,7 +365,7 @@ function stallHtml() {
   const me = state.me;
   const editing = state.stallEditing;
   const tiles = state.items.map((item) => tileHtml(item, editing)).join("");
-  const add = editing ? `<button class="tile add" type="button" id="add">加一件貨</button>` : "";
+  const add = editing ? `<button class="tile add" type="button" id="add">新增一件貨品</button>` : "";
   const banner = editing ? "" : `
     <section class="shop-banner">
       <img class="mark" src="assets/logo-mark.png" alt="">
@@ -379,7 +379,7 @@ function stallHtml() {
   const form = editing ? `
     <section class="panel">
       <h2>編輯攤檔</h2>
-      <label for="shopName">攤檔名稱 <span class="hint">買家會見到</span></label>
+      <label for="shopName">攤檔名稱 <span class="hint">買家會看到</span></label>
       <input id="shopName" type="text" maxlength="16" enterkeyhint="done" autocomplete="off" placeholder="例如 故事小店" value="${esc(me.shopName || "")}">
       <label for="shopIntro">攤檔介紹</label>
       <textarea id="shopIntro" maxlength="80" enterkeyhint="done" placeholder="例如 歡迎用積分換故事書">${esc(me.intro || "")}</textarea>
@@ -406,8 +406,8 @@ function stallHtml() {
       ${form}
       <section class="panel">
         <h2>貨品${state.items.length ? "（" + state.items.length + "）" : ""}</h2>
-        ${state.items.length && !editing ? `<p class="fine">撳一件貨，就可以睇詳情。</p>` : ""}
-        ${tiles || add ? `<div class="shelf">${tiles}${add}</div>` : `<p class="empty">這個攤檔還沒有貨。撳「編輯這個攤檔」，再加一件。</p>`}
+        ${state.items.length && !editing ? `<p class="fine">按一件貨品，即可查看詳情。</p>` : ""}
+        ${tiles || add ? `<div class="shelf">${tiles}${add}</div>` : `<p class="empty">這個攤檔尚未有貨品。請按「編輯這個攤檔」，再新增一件。</p>`}
       </section>
     </main>`;
 }
@@ -429,7 +429,7 @@ function productHtml() {
     return `
       <main class="wrap">
         <section class="panel">
-          <h2>找不到這件貨</h2>
+          <h2>找不到這件貨品</h2>
           <button class="btn" type="button" id="back-stall">返回攤檔</button>
         </section>
       </main>`;
@@ -445,33 +445,33 @@ function productHtml() {
     </button>`).join("");
   const stage = current
     ? `<div class="stage"><img alt="${esc(record.title || "貨品")}" src="${current.src}"></div>`
-    : `<div class="stage empty-stage"><span class="hint">未有相片</span></div>`;
+    : `<div class="stage empty-stage"><span class="hint">尚未有相片</span></div>`;
   const tools = editing ? `
     <div class="photo-actions">
-      <label class="file cam">影相<input id="photo-cam" type="file" accept="image/*" capture="environment"></label>
-      <label class="file">從相簿揀<input id="photo" type="file" accept="image/*"></label>
+      <label class="file cam">拍照<input id="photo-cam" type="file" accept="image/*" capture="environment"></label>
+      <label class="file">從相簿選擇<input id="photo" type="file" accept="image/*"></label>
     </div>
     <div class="photo-actions">
-      <label class="file cam">影海報<input id="own-cam" type="file" accept="image/*" capture="environment"></label>
-      <label class="file">從相簿揀海報<input id="own" type="file" accept="image/*"></label>
+      <label class="file cam">拍攝海報<input id="own-cam" type="file" accept="image/*" capture="environment"></label>
+      <label class="file">從相簿選擇海報<input id="own" type="file" accept="image/*"></label>
     </div>
     <div class="actions">
       <button class="btn" type="button" id="ai" ${state.busy ? "disabled" : ""}>${state.busy === "ai" ? "AI 美化中…" : "AI 美化相片"}</button>
-      <button class="btn-ghost" type="button" id="make" ${state.busy ? "disabled" : ""}>用這張相整海報</button>
+      <button class="btn-ghost" type="button" id="make" ${state.busy ? "disabled" : ""}>用這張相片製作海報</button>
       <a class="btn-ghost" href="assets/logo-full.png" download="佛教志蓮小學標誌.png" target="_blank" rel="noopener">下載學校標誌</a>
       ${record.poster ? `<button class="btn-ghost" type="button" id="down-draft">下載海報</button>` : ""}
     </div>
-    <p class="fine">「影相」開相機，「從相簿揀」用已有的相。海報會有物品相、價錢、佛教志蓮小學同學校標誌。AI 美化只整理背景同光線，貨品保持原樣。</p>` : "";
+    <p class="fine">「拍照」開啟相機，「從相簿選擇」使用已有相片。海報包含物品相片、價錢、佛教志蓮小學和學校標誌。AI 美化只整理背景和光線，貨品保持原樣。</p>` : "";
   const titleBlock = editing ? `
     <label for="title">物品名稱</label>
     <input id="title" type="text" maxlength="24" enterkeyhint="done" autocomplete="off" placeholder="例如 故事書" value="${esc(record.title)}">
     <label for="price">價錢 <span class="hint">用積分</span></label>
     <input id="price" type="text" inputmode="numeric" maxlength="12" enterkeyhint="done" autocomplete="off" placeholder="例如 15" value="${esc(record.price)}">
     <label for="blurb">一句介紹</label>
-    <input id="blurb" type="text" maxlength="40" enterkeyhint="done" autocomplete="off" placeholder="例如 九成新，頁面齊" value="${esc(record.blurb)}">
+    <input id="blurb" type="text" maxlength="40" enterkeyhint="done" autocomplete="off" placeholder="例如 九成新，頁面齊全" value="${esc(record.blurb)}">
     <label for="condition">狀況</label>
     <select id="condition">
-      <option value=""${record.condition ? "" : " selected"}>未選</option>
+      <option value=""${record.condition ? "" : " selected"}>尚未選擇</option>
       <option value="全新"${record.condition === "全新" ? " selected" : ""}>全新</option>
       <option value="九成新"${record.condition === "九成新" ? " selected" : ""}>九成新</option>
       <option value="有使用痕跡"${record.condition === "有使用痕跡" ? " selected" : ""}>有使用痕跡</option>
@@ -495,20 +495,20 @@ function productHtml() {
     <textarea id="detail" maxlength="300" enterkeyhint="done" placeholder="寫清楚這件貨的樣子、新舊、有什麼配件" aria-label="商品簡介">${esc(record.detail)}</textarea>` : (
     record.detail && record.detail.trim()
       ? `<p class="prose">${esc(record.detail)}</p>`
-      : `<p class="empty">未寫介紹。</p>`
+      : `<p class="empty">尚未填寫介紹。</p>`
   );
   const buyerActions = editing ? `
     <div class="actions">
-      <button class="btn" type="button" id="save" ${state.busy ? "disabled" : ""}>儲存這件貨</button>
+      <button class="btn" type="button" id="save" ${state.busy ? "disabled" : ""}>儲存這件貨品</button>
       <button class="btn-ghost" type="button" id="cancel-edit">取消</button>
       ${state.productId
         ? (state.confirmId === state.productId
           ? `<button class="btn-danger" type="button" data-del="${esc(state.productId)}">確定刪除</button>`
-          : `<button class="btn-danger" type="button" data-ask="${esc(state.productId)}">刪除這件貨</button>`)
+          : `<button class="btn-danger" type="button" data-ask="${esc(state.productId)}">刪除這件貨品</button>`)
         : ""}
     </div>` : `
     <div class="actions">
-      <button class="btn" type="button" id="edit-product">編輯這件貨</button>
+      <button class="btn" type="button" id="edit-product">編輯這件貨品</button>
       <button class="btn-ghost" type="button" id="back-stall">返回攤檔</button>
       ${record.poster ? `<button class="btn-ghost" type="button" data-down="${esc(item.id)}">下載海報</button>` : ""}
     </div>`;
@@ -517,7 +517,7 @@ function productHtml() {
     : [];
   const more = others.length ? `
     <section class="panel">
-      <h2>同檔其他貨品</h2>
+      <h2>同一攤檔的其他貨品</h2>
       <div class="shelf">${others.map((row) => tileHtml(row, false)).join("")}</div>
     </section>` : "";
   return `
@@ -527,7 +527,7 @@ function productHtml() {
         <span>/</span>
         <button type="button" id="crumb-stall">${esc(shopTitle(me))}</button>
         <span>/</span>
-        <span class="crumb-now">${esc(record.title || (editing ? "新的一件貨" : "貨品"))}</span>
+        <span class="crumb-now">${esc(record.title || (editing ? "新的一件貨品" : "貨品"))}</span>
       </nav>
       <section class="sheet">
         <div class="product-top">
@@ -740,9 +740,9 @@ async function saveShop() {
       updated: Date.now(),
     });
     state.stallEditing = false;
-    state.note = syncNote(await publishStall(), "攤檔已儲存。買家前台會見到。");
+    state.note = syncNote(await publishStall(), "攤檔已儲存。買家前台會看到。");
   } catch (err) {
-    state.error = "攤檔未儲存到。";
+    state.error = "攤檔尚未儲存。";
   }
   render();
 }
@@ -829,7 +829,7 @@ async function openStudent(id) {
   state.shot = 0;
   await loadItems();
   if (state.me.id !== TEACHER.id && state.items.some((row) => row.id !== EXAMPLE_ID)) {
-    if (await publishStall() === "failed") state.note = "這部電腦有貨，但前台未更新到。";
+    if (await publishStall() === "failed") state.note = "這部電腦已有貨品，但前台尚未更新。";
   }
   render();
 }
@@ -866,14 +866,14 @@ function photoReadError(file) {
   const kind = ((file && file.type) || "").toLowerCase();
   const name = ((file && file.name) || "").toLowerCase();
   if (kind.includes("heic") || kind.includes("heif") || name.endsWith(".heic") || name.endsWith(".heif")) {
-    return "這張是 HEIC。請直接影相，或在相簿轉成 JPEG 再上載。";
+    return "這張是 HEIC。請直接拍照，或在相簿轉成 JPEG 再上載。";
   }
-  return "這張相片讀不到。請再影一張，或從相簿揀 JPEG。";
+  return "這張相片無法讀取。請再拍一張，或從相簿選擇 JPEG。";
 }
 
 async function fileToDataUrl(file, edge, quality) {
   if (!file) throw new Error("沒有相片");
-  if (file.size > 20 * 1024 * 1024) throw new Error("這張相太大。請影近一點，或揀細一張。");
+  if (file.size > 20 * 1024 * 1024) throw new Error("這張相片太大。請拍攝近一點，或選擇較小的一張。");
   const bitmap = await decodeFile(file);
   try {
     const width = bitmap.width;
@@ -902,7 +902,7 @@ async function onPhoto(file) {
     state.draft.photo = await fileToDataUrl(file, 1280, 0.86);
     state.draft.pretty = "";
     state.shot = 0;
-    state.note = "相片已放好。可以 AI 美化，或者直接整海報。";
+    state.note = "相片已放好。可以進行 AI 美化，或直接製作海報。";
   } catch (err) {
     state.error = err && err.message && err.message.indexOf("太大") >= 0
       ? err.message
@@ -919,7 +919,7 @@ async function onOwnPoster(file) {
     state.draft.poster = await fileToDataUrl(file, 1600, 0.88);
     state.draft.posterKind = "upload";
     state.shot = 1;
-    state.note = "已用你自己整的海報。撳儲存就放到這件貨。";
+    state.note = "已使用自行製作的海報。按「儲存」後會放到這件貨品。";
   } catch (err) {
     state.error = err && err.message && err.message.indexOf("太大") >= 0
       ? err.message
@@ -931,13 +931,13 @@ async function onOwnPoster(file) {
 async function beautify() {
   const source = state.draft.photo;
   if (!source) {
-    state.error = "先上載物品相片。";
+    state.error = "請先上載物品相片。";
     render();
     return;
   }
   state.busy = "ai";
   state.error = "";
-  state.note = "AI 正在整理這張相的背景同光線。";
+  state.note = "AI 正在整理這張相片的背景和光線。";
   render();
   try {
     const res = await fetch("/api/beautify", {
@@ -949,10 +949,10 @@ async function beautify() {
     if (!res.ok) throw new Error(data.error || "AI 美化暫時用不到。");
     state.draft.pretty = data.image;
     state.shot = 0;
-    state.note = "美化好了。貨品仍是原來那一件。可以整海報。";
+    state.note = "美化完成。貨品仍是原來那一件。可以製作海報。";
     if (state.draft.posterKind === "made") await makePoster("made", true);
   } catch (err) {
-    state.error = err.message || "AI 美化暫時用不到。你可以先用原相整海報。";
+    state.error = err.message || "AI 美化暫時無法使用。可以先用原相製作海報。";
     state.note = "";
   } finally {
     state.busy = "";
@@ -1000,9 +1000,9 @@ function wrapText(ctx, text, maxWidth) {
 async function drawPoster() {
   const draft = state.draft;
   const photo = draft.pretty || draft.photo;
-  if (!photo) throw new Error("先上載物品相片。");
-  if (!draft.title.trim()) throw new Error("請寫物品名稱。");
-  if (!String(draft.price).trim()) throw new Error("請寫價錢。");
+  if (!photo) throw new Error("請先上載物品相片。");
+  if (!draft.title.trim()) throw new Error("請填寫物品名稱。");
+  if (!String(draft.price).trim()) throw new Error("請填寫價錢。");
   const [item, mark] = await Promise.all([
     loadImage(photo),
     loadImage("assets/logo-mark.png"),
@@ -1082,9 +1082,9 @@ async function makePoster(kind, silent) {
     state.draft.poster = await drawPoster();
     state.draft.posterKind = kind;
     state.shot = 1;
-    if (!silent) state.note = "海報整好了。合適就儲存。";
+    if (!silent) state.note = "海報已製作完成。如合適，請按儲存。";
   } catch (err) {
-    state.error = err.message || "海報未整成。";
+    state.error = err.message || "海報尚未製作完成。";
     if (silent) throw err;
   }
   if (!silent) render();
@@ -1094,7 +1094,7 @@ async function saveItem() {
   state.error = "";
   try {
     if (state.draft.posterKind !== "upload") await makePoster("made", true);
-    if (!state.draft.poster) throw new Error("請先整海報，或上載自己的海報。");
+    if (!state.draft.poster) throw new Error("請先製作海報，或上載自己的海報。");
     const existing = state.items.find((row) => row.id === state.productId);
     const item = {
       id: existing ? existing.id : uid(),
@@ -1116,9 +1116,9 @@ async function saveItem() {
     state.editing = false;
     state.shot = 0;
     await loadItems();
-    state.note = syncNote(await publishStall(), "已儲存。買家前台會見到。");
+    state.note = syncNote(await publishStall(), "已儲存。買家前台會看到。");
   } catch (err) {
-    state.error = err.message || "未儲存到。";
+    state.error = err.message || "尚未儲存。";
   }
   render();
 }
@@ -1157,7 +1157,7 @@ function savePicture(href, filename) {
         return;
       }
     } catch (err) {
-      /* 這部機分享唔到，改為下載。 */
+      /* 這部裝置無法分享，改為下載。 */
     }
   }
   fallbackDownload(href, name);
@@ -1180,7 +1180,7 @@ async function removeItem(id) {
     const saved = rows.some((row) => row.id === EXAMPLE_ID);
     if (saved) await dbDelete("items", id);
     state.confirmId = "";
-    state.note = saved ? "已還原老師個例子。" : "這件是老師例子，留俾同學睇。";
+    state.note = saved ? "已還原老師的例子。" : "這件是老師的例子，保留給同學查看。";
     if (state.productId === id) {
       state.productId = "";
       state.view = "stall";
@@ -1200,7 +1200,7 @@ async function removeItem(id) {
     state.draft = blankDraft();
   }
   await loadItems();
-  state.note = syncNote(await publishStall(), "已刪除這件貨。");
+  state.note = syncNote(await publishStall(), "已刪除這件貨品。");
   render();
 }
 

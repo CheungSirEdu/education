@@ -103,7 +103,7 @@ async function api(path, body) {
     body: JSON.stringify(body),
   } : { cache: "no-store" });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "未做到。");
+  if (!res.ok) throw new Error(data.error || "未能完成。");
   return data;
 }
 
@@ -139,13 +139,13 @@ function header(title, lead) {
 }
 
 function gateHtml() {
-  const options = ['<option value="">請揀班</option>']
+  const options = ['<option value="">請選擇班別</option>']
     .concat(state.classes.map((klass) => `
       <option value="${esc(klass)}"${klass === state.klass ? " selected" : ""}>${esc(klass)}</option>
     `)).join("");
   return `
     <main class="wrap">
-      ${header("跳蚤市場投票", "揀班別，填學號，再確認。每人只有 30 積分。")}
+      ${header("跳蚤市場投票", "請選擇班別，填寫學號，然後確認。每人有 30 積分。")}
       ${banner()}
       <section class="panel">
         <form class="login-form" id="login">
@@ -156,7 +156,7 @@ function gateHtml() {
           <button class="btn" type="submit">確認</button>
         </form>
       </section>
-      <p class="foot-links"><button class="text-btn" type="button" id="open-income">老師睇收入</button></p>
+      <p class="foot-links"><button class="text-btn" type="button" id="open-income">查看收入</button></p>
     </main>`;
 }
 
@@ -168,11 +168,11 @@ function walletHtml() {
       <div>
         <div class="wallet-label">剩餘積分</div>
         <b>${esc(state.left)}</b>
-        <p class="wallet-used">已用 ${esc(WALLET - state.left)}／30</p>
+        <p class="wallet-used">已使用 ${esc(WALLET - state.left)}／30</p>
       </div>
       <div class="wallet-who">
         <p>${esc(me.klass)}　${esc(me.no)} 號<br>${esc(me.name)}</p>
-        <button type="button" id="switch">換一個同學</button>
+        <button type="button" id="switch">更換同學</button>
       </div>
     </section>`;
 }
@@ -182,11 +182,11 @@ function sellersHtml() {
     <button class="who" type="button" data-seller="${esc(seller.id)}">
       <span class="who-name">${esc(seller.name)}</span>
       <span class="who-class">${esc(seller.klass)}　${esc(seller.no)} 號</span>
-      <span class="who-no">${seller.count ? "已放 " + seller.count + " 件" : "未放貨"}</span>
+      <span class="who-no">${seller.count ? "已上架 " + seller.count + " 件" : "尚未上架"}</span>
     </button>`).join("");
   return `
     <main class="wrap">
-      ${header("14 個攤檔", "張老師的例子只可以睇。同學的貨先可以投票，不可以改。")}
+      ${header("14 個攤檔", "張老師的例子只供查看。同學的貨品才可以投票，不可修改。")}
       ${walletHtml()}
       ${banner()}
       <section class="panel">
@@ -194,7 +194,7 @@ function sellersHtml() {
           <span class="who-tag">例子</span>
           <span class="who-copy">
             <span class="who-name">張老師</span>
-            <span class="who-no">只可以睇，不能投票</span>
+            <span class="who-no">只供查看，不能投票</span>
           </span>
         </button>
         <div class="who-grid">${cards}</div>
@@ -204,30 +204,30 @@ function sellersHtml() {
 
 function voteButton(item) {
   if (isExample(item)) {
-    return `<p class="look-only">只供睇，不能投票</p>`;
+    return `<p class="look-only">只供查看，不能投票</p>`;
   }
   if (state.voter && item.studentId === state.voter.id) {
-    return `<button class="btn vote-tile" type="button" disabled>不能投給自己</button>`;
+    return `<button class="btn vote-tile" type="button" disabled>不能投票給自己</button>`;
   }
   const mine = votedRow(item.id);
   if (mine) {
-    return `<button class="btn vote-tile" type="button" data-refund="${esc(item.id)}" ${state.busy ? "disabled" : ""}>已投，退回 ${esc(mine.price)} 積分</button>`;
+    return `<button class="btn vote-tile" type="button" data-refund="${esc(item.id)}" ${state.busy ? "disabled" : ""}>已投票，退回 ${esc(mine.price)} 積分</button>`;
   }
   const price = priceNumber(item.price);
   if (!price) {
-    return `<button class="btn vote-tile" type="button" disabled>未可投票</button>`;
+    return `<button class="btn vote-tile" type="button" disabled>暫時不能投票</button>`;
   }
   if (state.left < price) {
-    return `<button class="btn vote-tile" type="button" disabled>積分不夠</button>`;
+    return `<button class="btn vote-tile" type="button" disabled>積分不足</button>`;
   }
-  return `<button class="btn vote-tile" type="button" data-buy="${esc(item.id)}" ${state.busy ? "disabled" : ""}>投票 · 減 ${price} 積分</button>`;
+  return `<button class="btn vote-tile" type="button" data-buy="${esc(item.id)}" ${state.busy ? "disabled" : ""}>投票 · 扣 ${price} 積分</button>`;
 }
 
 function productCard(item) {
   const src = item.pretty || item.photo || item.poster || "";
   const pic = src
     ? `<img alt="${esc(item.title)}" src="${src}">`
-    : `<span class="hint">未有相</span>`;
+    : `<span class="hint">尚未有相片</span>`;
   return `
     <article class="tile">
       <div class="tile-pic">${pic}</div>
@@ -251,7 +251,7 @@ function stallHtml() {
   const shelfClass = seller && seller.example ? "shelf buyer-shelf look-shelf" : "shelf buyer-shelf";
   const goods = rows.length
     ? `<div class="${shelfClass}">${rows.map(productCard).join("")}</div>`
-    : `<p class="lead">這位同學未放貨。</p>`;
+    : `<p class="lead">這位同學尚未上架貨品。</p>`;
   return `
     <main class="wrap">
       ${walletHtml()}
@@ -282,19 +282,19 @@ function incomeHtml() {
     </div>`).join("");
   const reset = state.confirmReset
     ? `<button class="btn-danger" type="button" id="reset-yes">確定清除全部投票</button>
-       <button class="btn-ghost" type="button" id="reset-no">唔清除</button>`
+       <button class="btn-ghost" type="button" id="reset-no">取消</button>`
     : `<button class="btn-danger" type="button" id="reset-ask">清除全部投票</button>`;
   return `
     <main class="wrap">
-      ${header("攤檔收入", "這個數就是派積分卡的數。這裡只見每個攤檔收了幾多，不見邊個投了邊件。")}
+      ${header("攤檔收入", "此數目即為派發積分卡的數目。此處只顯示每個攤檔的收入，不顯示投票者。")}
       ${banner()}
       <section class="panel">
         <p class="total-line">合計 ${esc(pack.points)} 積分　${esc(pack.votes)} 票</p>
-        ${rows || `<p class="lead">未有投票。</p>`}
+        ${rows || `<p class="lead">尚未有投票。</p>`}
         <div class="actions">${reset}</div>
       </section>
       <p class="foot-links">
-        <button class="text-btn" type="button" id="back-gate">返去投票</button>
+        <button class="text-btn" type="button" id="back-gate">返回投票</button>
         <a class="text-btn" href="index.html">賣家後台</a>
       </p>
     </main>`;
@@ -357,12 +357,12 @@ function confirmLogin() {
   state.error = "";
   state.note = "";
   if (!klass) {
-    state.error = "請揀班別。";
+    state.error = "請選擇班別。";
     render();
     return;
   }
   if (!/^\d+$/.test(raw)) {
-    state.error = "請填學號。";
+    state.error = "請填寫學號。";
     render();
     return;
   }
@@ -426,7 +426,7 @@ async function refreshMarket(quiet) {
       state.sellerId = "";
     }
   } catch (err) {
-    state.error = "未連到投票。請老師睇吓網站有冇開住。";
+    state.error = "未能連接投票。請老師確認網站是否已經開啟。";
   }
   if (state.view === "sellers" || state.view === "stall") render();
 }
@@ -434,7 +434,7 @@ async function refreshMarket(quiet) {
 async function castVote(action) {
   if (!state.voter || state.busy || !state.productId) return;
   if (state.productId === EXAMPLE_ID) {
-    state.error = "老師的例子只可以睇，不能投票。";
+    state.error = "老師的例子只供查看，不能投票。";
     render();
     return;
   }
@@ -452,13 +452,13 @@ async function castVote(action) {
     const row = votedRow(state.productId);
     if (action === "buy") {
       state.note = row
-        ? `用咗 ${row.price} 積分，剩餘 ${state.left} 積分。`
+        ? `已使用 ${row.price} 積分，剩餘 ${state.left} 積分。`
         : "已投票。";
     } else {
       state.note = `已退回積分，剩餘 ${state.left} 積分。`;
     }
   } catch (err) {
-    state.error = err.message || "未做到。";
+    state.error = err.message || "未能完成。";
   } finally {
     state.busy = false;
     render();
@@ -474,7 +474,7 @@ async function openIncomeView() {
   try {
     state.income = await api("/api/income");
   } catch (err) {
-    state.error = "未讀到收入。";
+    state.error = "未能讀取收入。";
   }
   render();
 }
@@ -489,7 +489,7 @@ async function resetVotes() {
     state.votes = [];
     state.left = WALLET;
   } catch (err) {
-    state.error = err.message || "未清除到。";
+    state.error = err.message || "未能清除。";
   }
   render();
 }
@@ -501,7 +501,7 @@ async function main() {
     state.classes = roster.classes || [];
     state.students = roster.students || [];
   } catch (err) {
-    state.error = "未載入班別。請重新開一次。";
+    state.error = "未能載入班別。請重新開啟。";
   }
   const saved = localStorage.getItem(VOTER_KEY);
   const voter = state.students.find((row) => row.id === saved);
