@@ -1,0 +1,473 @@
+const WALLET = 30;
+const VOTER_KEY = "flea-voter-id";
+
+const state = {
+  view: "gate",
+  classes: [],
+  students: [],
+  sellers: [],
+  klass: "",
+  no: "",
+  voter: null,
+  sellerId: "",
+  items: [],
+  votes: [],
+  left: WALLET,
+  income: null,
+  productId: "",
+  note: "",
+  error: "",
+  confirmReset: false,
+  busy: false,
+};
+
+const app = document.querySelector("#app");
+let paintKey = "";
+let timer = 0;
+
+function esc(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function priceNumber(raw) {
+  const text = String(raw || "").trim();
+  if (/^\d+$/.test(text)) {
+    const number = Number(text);
+    if (number >= 1 && number <= WALLET) return number;
+  }
+  return null;
+}
+
+function priceLabel(raw) {
+  const number = priceNumber(raw);
+  if (number) return number + " 積分";
+  const text = String(raw || "").trim();
+  return text || "未標價";
+}
+
+function votedRow(itemId) {
+  return state.votes.find((row) => row.itemId === itemId) || null;
+}
+
+function sellerById(id) {
+  return state.sellers.find((row) => row.id === id) || null;
+}
+
+let apiBase = "";
+
+async function loadApiBase() {
+  try {
+    const res = await fetch("api-base.json", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    apiBase = String(data.api || "").replace(/\/$/, "");
+  } catch (err) {
+    apiBase = "";
+  }
+}
+
+async function api(path, body) {
+  const res = await fetch(apiBase + path, body ? {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  } : { cache: "no-store" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "未做到。");
+  return data;
+}
+
+function render() {
+  const key = [state.view, state.sellerId, state.voter && state.voter.id].join("|");
+  if (state.view === "sellers") app.innerHTML = sellersHtml();
+  else if (state.view === "stall") app.innerHTML = stallHtml();
+  else if (state.view === "income") app.innerHTML = incomeHtml();
+  else app.innerHTML = gateHtml();
+  bind();
+  if (key !== paintKey) {
+    paintKey = key;
+    window.scrollTo(0, 0);
+  }
+}
+
+function banner() {
+  if (state.error) return `<p class="error">${esc(state.error)}</p>`;
+  if (state.note) return `<p class="note">${esc(state.note)}</p>`;
+  return "";
+}
+
+function header(title, lead) {
+  return `
+    <header class="top">
+      <img class="mark" src="assets/logo-mark.png" alt="佛教志蓮小學標誌">
+      <div>
+        <p class="eyebrow">佛教志蓮小學 · 第二學段</p>
+        <h1>${esc(title)}</h1>
+        <p class="lead">${lead}</p>
+      </div>
+    </header>`;
+}
+
+function gateHtml() {
+  const options = ['<option value="">請揀班</option>']
+    .concat(state.classes.map((klass) => `
+      <option value="${esc(klass)}"${klass === state.klass ? " selected" : ""}>${esc(klass)}</option>
+    `)).join("");
+  return `
+    <main class="wrap">
+      ${header("跳蚤市場投票", "揀班別，填學號，再確認。每人只有 30 積分。")}
+      ${banner()}
+      <section class="panel">
+        <form class="login-form" id="login">
+          <label for="klass">班別</label>
+          <select id="klass">${options}</select>
+          <label for="no">學號</label>
+          <input id="no" type="text" inputmode="numeric" maxlength="2" placeholder="例如 12" value="${esc(state.no)}" autocomplete="off">
+          <button class="btn" type="submit">確認</button>
+        </form>
+      </section>
+      <p class="foot-links"><button class="text-btn" type="button" id="open-income">老師睇收入</button></p>
+    </main>`;
+}
+
+function walletHtml() {
+  const me = state.voter;
+  if (!me) return "";
+  return `
+    <section class="wallet">
+      <div>
+        <div class="wallet-label">剩餘積分</div>
+        <b>${esc(state.left)}</b>
+        <p class="wallet-used">已用 ${esc(WALLET - state.left)}／30</p>
+      </div>
+      <div class="wallet-who">
+        <p>${esc(me.klass)}　${esc(me.no)} 號<br>${esc(me.name)}</p>
+        <button type="button" id="switch">換一個同學</button>
+      </div>
+    </section>`;
+}
+
+function sellersHtml() {
+  const cards = state.sellers.map((seller) => `
+    <button class="who" type="button" data-seller="${esc(seller.id)}">
+      <span class="who-name">${esc(seller.name)}</span>
+      <span class="who-class">${esc(seller.klass)}　${esc(seller.no)} 號</span>
+      <span class="who-no">${seller.count ? "已放 " + seller.count + " 件" : "未放貨"}</span>
+    </button>`).join("");
+  return `
+    <main class="wrap">
+      ${header("14 個攤檔", "撳一個同學，就見到佢的貨。你只可以投票，不可以改。")}
+      ${walletHtml()}
+      ${banner()}
+      <section class="panel">
+        <div class="who-grid">${cards}</div>
+      </section>
+    </main>`;
+}
+
+function voteButton(item) {
+  if (state.voter && item.studentId === state.voter.id) {
+    return `<button class="btn vote-tile" type="button" disabled>不能投給自己</button>`;
+  }
+  const mine = votedRow(item.id);
+  if (mine) {
+    return `<button class="btn vote-tile" type="button" data-refund="${esc(item.id)}" ${state.busy ? "disabled" : ""}>已投，退回 ${esc(mine.price)} 積分</button>`;
+  }
+  const price = priceNumber(item.price);
+  if (!price) {
+    return `<button class="btn vote-tile" type="button" disabled>未可投票</button>`;
+  }
+  if (state.left < price) {
+    return `<button class="btn vote-tile" type="button" disabled>積分不夠</button>`;
+  }
+  return `<button class="btn vote-tile" type="button" data-buy="${esc(item.id)}" ${state.busy ? "disabled" : ""}>投票 · 減 ${price} 積分</button>`;
+}
+
+function productCard(item) {
+  const src = item.pretty || item.photo || item.poster || "";
+  const pic = src
+    ? `<img alt="${esc(item.title)}" src="${src}">`
+    : `<span class="hint">未有相</span>`;
+  return `
+    <article class="tile">
+      <div class="tile-pic">${pic}</div>
+      <span class="tile-name">${esc(item.title)}</span>
+      <span class="tile-price">${esc(priceLabel(item.price))}</span>
+      ${voteButton(item)}
+    </article>`;
+}
+
+function stallHtml() {
+  const seller = sellerById(state.sellerId);
+  const rows = state.items.filter((item) => item.studentId === state.sellerId);
+  const title = seller ? seller.name : "攤檔";
+  const line = seller ? `${seller.klass}　${seller.no} 號` : "";
+  const goods = rows.length
+    ? `<div class="shelf buyer-shelf">${rows.map(productCard).join("")}</div>`
+    : `<p class="lead">這位同學未放貨。</p>`;
+  return `
+    <main class="wrap">
+      ${walletHtml()}
+      ${banner()}
+      <div class="crumb">
+        <button type="button" id="back-sellers">14 個攤檔</button>
+        <span class="crumb-now">${esc(title)}</span>
+      </div>
+      <section class="panel">
+        <div class="stall-head">
+          <h2>${esc(title)}</h2>
+          <p>${esc(line)}${seller && seller.shopName ? "　" + esc(seller.shopName) : ""}</p>
+        </div>
+        ${goods}
+      </section>
+    </main>`;
+}
+
+function incomeHtml() {
+  const pack = state.income || { rows: [], points: 0, votes: 0 };
+  const rows = pack.rows.map((row) => `
+    <div class="income-row">
+      <div>
+        <div class="who-name">${esc(row.name)}</div>
+        <div class="who-no">${esc(row.klass)}　${esc(row.no)} 號</div>
+      </div>
+      <div class="income-points">${esc(row.points)}<span>${esc(row.votes)} 票</span></div>
+    </div>`).join("");
+  const reset = state.confirmReset
+    ? `<button class="btn-danger" type="button" id="reset-yes">確定清除全部投票</button>
+       <button class="btn-ghost" type="button" id="reset-no">唔清除</button>`
+    : `<button class="btn-danger" type="button" id="reset-ask">清除全部投票</button>`;
+  return `
+    <main class="wrap">
+      ${header("攤檔收入", "這個數就是派積分卡的數。這裡只見每個攤檔收了幾多，不見邊個投了邊件。")}
+      ${banner()}
+      <section class="panel">
+        <p class="total-line">合計 ${esc(pack.points)} 積分　${esc(pack.votes)} 票</p>
+        ${rows || `<p class="lead">未有投票。</p>`}
+        <div class="actions">${reset}</div>
+      </section>
+      <p class="foot-links">
+        <button class="text-btn" type="button" id="back-gate">返去投票</button>
+        <a class="text-btn" href="index.html">賣家後台</a>
+      </p>
+    </main>`;
+}
+
+function bind() {
+  const form = document.querySelector("#login");
+  if (form) form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    confirmLogin();
+  });
+  app.querySelectorAll("[data-seller]").forEach((button) => {
+    button.addEventListener("click", () => openSeller(button.dataset.seller));
+  });
+  app.querySelectorAll("[data-buy]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.productId = button.dataset.buy;
+      castVote("buy");
+    });
+  });
+  app.querySelectorAll("[data-refund]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.productId = button.dataset.refund;
+      castVote("refund");
+    });
+  });
+  const backSellers = document.querySelector("#back-sellers");
+  if (backSellers) backSellers.addEventListener("click", () => {
+    state.view = "sellers";
+    state.sellerId = "";
+    state.error = "";
+    state.note = "";
+    render();
+  });
+  const backGate = document.querySelector("#back-gate");
+  if (backGate) backGate.addEventListener("click", () => leaveVoter(false));
+  const openIncome = document.querySelector("#open-income");
+  if (openIncome) openIncome.addEventListener("click", () => openIncomeView());
+  const switcher = document.querySelector("#switch");
+  if (switcher) switcher.addEventListener("click", () => leaveVoter(true));
+  const ask = document.querySelector("#reset-ask");
+  if (ask) ask.addEventListener("click", () => {
+    state.confirmReset = true;
+    render();
+  });
+  const no = document.querySelector("#reset-no");
+  if (no) no.addEventListener("click", () => {
+    state.confirmReset = false;
+    render();
+  });
+  const yes = document.querySelector("#reset-yes");
+  if (yes) yes.addEventListener("click", () => resetVotes());
+}
+
+function confirmLogin() {
+  const klass = document.querySelector("#klass").value;
+  const raw = document.querySelector("#no").value.trim();
+  state.klass = klass;
+  state.no = raw;
+  state.error = "";
+  state.note = "";
+  if (!klass) {
+    state.error = "請揀班別。";
+    render();
+    return;
+  }
+  if (!/^\d+$/.test(raw)) {
+    state.error = "請填學號。";
+    render();
+    return;
+  }
+  const number = String(parseInt(raw, 10));
+  const voter = state.students.find((row) => row.klass === klass && String(parseInt(row.no, 10)) === number);
+  if (!voter) {
+    state.error = "這個學號不在名單。";
+    render();
+    return;
+  }
+  chooseVoter(voter.id);
+}
+
+function leaveVoter(clear) {
+  if (clear) localStorage.removeItem(VOTER_KEY);
+  state.voter = null;
+  state.view = "gate";
+  state.sellerId = "";
+  state.productId = "";
+  state.votes = [];
+  state.left = WALLET;
+  state.error = "";
+  state.note = "";
+  state.confirmReset = false;
+  render();
+}
+
+function openSeller(id) {
+  if (!sellerById(id)) return;
+  state.sellerId = id;
+  state.view = "stall";
+  state.error = "";
+  state.note = "";
+  render();
+}
+
+async function chooseVoter(id) {
+  const voter = state.students.find((row) => row.id === id);
+  if (!voter) return;
+  state.voter = voter;
+  state.klass = voter.klass;
+  state.no = voter.no;
+  state.error = "";
+  state.note = "";
+  localStorage.setItem(VOTER_KEY, id);
+  state.view = "sellers";
+  await refreshMarket();
+}
+
+async function refreshMarket(quiet) {
+  if (!state.voter) return;
+  try {
+    const data = await api("/api/market?voter=" + encodeURIComponent(state.voter.id));
+    state.items = data.items || [];
+    state.sellers = data.sellers || [];
+    state.votes = data.votes || [];
+    state.left = Number.isFinite(data.left) ? data.left : WALLET;
+    if (!quiet) state.error = "";
+    if (state.view === "stall" && state.sellerId && !sellerById(state.sellerId)) {
+      state.view = "sellers";
+      state.sellerId = "";
+    }
+  } catch (err) {
+    state.error = "未連到投票。請老師睇吓網站有冇開住。";
+  }
+  if (state.view === "sellers" || state.view === "stall") render();
+}
+
+async function castVote(action) {
+  if (!state.voter || state.busy || !state.productId) return;
+  state.busy = true;
+  state.error = "";
+  state.note = "";
+  render();
+  try {
+    await api("/api/vote", {
+      voterId: state.voter.id,
+      itemId: state.productId,
+      action,
+    });
+    await refreshMarket(true);
+    const row = votedRow(state.productId);
+    if (action === "buy") {
+      state.note = row
+        ? `用咗 ${row.price} 積分，剩餘 ${state.left} 積分。`
+        : "已投票。";
+    } else {
+      state.note = `已退回積分，剩餘 ${state.left} 積分。`;
+    }
+  } catch (err) {
+    state.error = err.message || "未做到。";
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+async function openIncomeView() {
+  state.view = "income";
+  state.error = "";
+  state.note = "";
+  state.confirmReset = false;
+  render();
+  try {
+    state.income = await api("/api/income");
+  } catch (err) {
+    state.error = "未讀到收入。";
+  }
+  render();
+}
+
+async function resetVotes() {
+  state.error = "";
+  try {
+    await api("/api/reset", { confirm: "清除" });
+    state.confirmReset = false;
+    state.note = "已清除全部投票。";
+    state.income = await api("/api/income");
+    state.votes = [];
+    state.left = WALLET;
+  } catch (err) {
+    state.error = err.message || "未清除到。";
+  }
+  render();
+}
+
+async function main() {
+  await loadApiBase();
+  try {
+    const roster = await api("/api/roster");
+    state.classes = roster.classes || [];
+    state.students = roster.students || [];
+  } catch (err) {
+    state.error = "未載入班別。請重新開一次。";
+  }
+  const saved = localStorage.getItem(VOTER_KEY);
+  const voter = state.students.find((row) => row.id === saved);
+  if (voter) {
+    state.voter = voter;
+    state.view = "sellers";
+    await refreshMarket(true);
+  }
+  render();
+  timer = setInterval(() => {
+    if ((state.view === "sellers" || state.view === "stall") && state.voter && !state.busy) {
+      refreshMarket(true);
+    }
+  }, 20000);
+}
+
+main();

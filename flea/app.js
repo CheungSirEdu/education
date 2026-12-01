@@ -238,10 +238,26 @@ function publicItem(item) {
 }
 
 let frontOk = false;
+let apiBase = "";
+
+async function loadApiBase() {
+  try {
+    const res = await fetch("api-base.json", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    apiBase = String(data.api || "").replace(/\/$/, "");
+  } catch (err) {
+    apiBase = "";
+  }
+}
+
+function apiUrl(path) {
+  return apiBase + path;
+}
 
 async function probeFront() {
   try {
-    const res = await fetch("/api/roster", { cache: "no-store" });
+    const res = await fetch(apiUrl("/api/roster"), { cache: "no-store" });
     frontOk = res.ok;
   } catch (err) {
     frontOk = false;
@@ -254,7 +270,7 @@ async function publishStall() {
     .filter((row) => row.studentId === state.me.id && row.id !== EXAMPLE_ID)
     .map(publicItem);
   try {
-    const res = await fetch("/api/catalog", {
+    const res = await fetch(apiUrl("/api/catalog"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1189,6 +1205,7 @@ async function removeItem(id) {
 }
 
 async function main() {
+  await loadApiBase();
   await probeFront();
   await loadCounts();
   render();
