@@ -1,0 +1,1095 @@
+const ROSTER = [
+  { klass: "4A", no: "2", name: "張希臣" },
+  { klass: "4A", no: "3", name: "周子樂" },
+  { klass: "4A", no: "6", name: "洪子軒" },
+  { klass: "4A", no: "10", name: "林舒漫" },
+  { klass: "4A", no: "11", name: "劉祖盛" },
+  { klass: "4A", no: "12", name: "吳馨悦" },
+  { klass: "4A", no: "13", name: "蘇凱楓" },
+  { klass: "4B", no: "1", name: "蔡尚芝" },
+  { klass: "4B", no: "2", name: "陳卓豐" },
+  { klass: "4B", no: "4", name: "鄭雅渟" },
+  { klass: "4B", no: "12", name: "梁凱銘" },
+  { klass: "4B", no: "13", name: "石傑丞" },
+  { klass: "4C", no: "6", name: "鄭愷桐" },
+  { klass: "4C", no: "9", name: "甘子墨" },
+].map((student) => ({ ...student, id: student.klass + "|" + student.no }));
+
+const TEACHER = {
+  klass: "老師",
+  no: "",
+  name: "張老師",
+  id: "teacher|cheung",
+  example: true,
+  shopName: "老師示範檔",
+  intro: "這是老師的例子。一件貨要有相片、價錢同海報，同學先可以賣。",
+};
+const EXAMPLE_ID = "example-xiaozhi";
+
+function exampleItem() {
+  return {
+    id: EXAMPLE_ID,
+    studentId: TEACHER.id,
+    title: "3D列印小志",
+    price: "30",
+    blurb: "全新校服小志，約高9厘米",
+    detail: "小志穿志蓮校服，雙手叉腰，站在圓形底座上。這件用3D列印造成，約高9厘米。全新，可以擺在枱面。課堂用積分換。",
+    condition: "全新",
+    photo: "assets/example-xiaozhi.jpg",
+    pretty: "",
+    poster: "assets/example-xiaozhi-poster.jpg",
+    posterKind: "made",
+    example: true,
+    updated: 1,
+    created: 1,
+  };
+}
+
+function findStudent(id) {
+  if (id === TEACHER.id) return TEACHER;
+  return ROSTER.find((row) => row.id === id) || null;
+}
+
+function classLine(me) {
+  if (!me || !me.no) return "老師示範";
+  return me.klass + "　" + me.no + " 號";
+}
+
+function sellerLine(me) {
+  if (!me) return "";
+  if (!me.no) return me.name;
+  return classLine(me) + "　" + me.name;
+}
+
+const DB_NAME = "flea-term2";
+const DB_VER = 1;
+
+const state = {
+  view: "home",
+  me: null,
+  items: [],
+  counts: {},
+  draft: blankDraft(),
+  busy: "",
+  note: "",
+  error: "",
+  confirmId: "",
+  editing: false,
+  stallEditing: false,
+  productId: "",
+  shot: 0,
+  shopBackup: null,
+};
+
+const app = document.querySelector("#app");
+let paintKey = "";
+
+function blankDraft() {
+  return {
+    title: "",
+    price: "",
+    blurb: "",
+    detail: "",
+    condition: "",
+    photo: "",
+    pretty: "",
+    poster: "",
+    posterKind: "",
+  };
+}
+
+function draftFromItem(item) {
+  return {
+    title: item.title || "",
+    price: item.price || "",
+    blurb: item.blurb || "",
+    detail: item.detail || "",
+    condition: item.condition || "",
+    photo: item.photo || "",
+    pretty: item.pretty || "",
+    poster: item.poster || "",
+    posterKind: item.posterKind || "",
+  };
+}
+
+function uid() {
+  return crypto.randomUUID();
+}
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("students")) {
+        db.createObjectStore("students", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("items")) {
+        const store = db.createObjectStore("items", { keyPath: "id" });
+        store.createIndex("studentId", "studentId", { unique: false });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function txDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("aborted"));
+  });
+}
+
+async function dbAll(storeName) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readonly");
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbGet(storeName, id) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readonly");
+    const req = tx.objectStore(storeName).get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbPut(storeName, value) {
+  const db = await openDb();
+  const tx = db.transaction(storeName, "readwrite");
+  tx.objectStore(storeName).put(value);
+  await txDone(tx);
+}
+
+async function dbDelete(storeName, id) {
+  const db = await openDb();
+  const tx = db.transaction(storeName, "readwrite");
+  tx.objectStore(storeName).delete(id);
+  await txDone(tx);
+}
+
+async function loadCounts() {
+  const rows = await dbAll("items");
+  const counts = {};
+  for (const row of rows) counts[row.studentId] = (counts[row.studentId] || 0) + 1;
+  state.counts = counts;
+}
+
+async function loadItems() {
+  if (!state.me) {
+    state.items = [];
+    return;
+  }
+  const rows = await dbAll("items");
+  state.items = rows
+    .filter((row) => row.studentId === state.me.id)
+    .sort((a, b) => b.updated - a.updated);
+  if (state.me.id === TEACHER.id && !state.items.some((row) => row.id === EXAMPLE_ID)) {
+    state.items.push(exampleItem());
+    state.items.sort((a, b) => b.updated - a.updated);
+  }
+}
+
+function esc(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function priceLabel(raw) {
+  const text = String(raw || "").trim();
+  if (/^\d+(\.\d+)?$/.test(text)) return text + " 積分";
+  return text;
+}
+
+function priceParts(raw) {
+  const text = String(raw || "").trim();
+  if (/^\d+(\.\d+)?$/.test(text)) return { num: text, unit: "積分" };
+  return { num: text || "未標價", unit: "" };
+}
+
+function shopTitle(me) {
+  const custom = (me && me.shopName || "").trim();
+  return custom || (me ? me.name + "的攤檔" : "攤檔");
+}
+
+function publicItem(item) {
+  return {
+    id: item.id,
+    title: item.title || "",
+    price: String(item.price || "").trim(),
+    blurb: item.blurb || "",
+    detail: item.detail || "",
+    condition: item.condition || "",
+    photo: item.photo || "",
+    pretty: item.pretty || "",
+    poster: item.poster || "",
+  };
+}
+
+let frontOk = false;
+
+async function probeFront() {
+  try {
+    const res = await fetch("/api/roster", { cache: "no-store" });
+    frontOk = res.ok;
+  } catch (err) {
+    frontOk = false;
+  }
+}
+
+async function publishStall() {
+  if (!state.me || state.me.id === TEACHER.id) return "synced";
+  const items = state.items
+    .filter((row) => row.studentId === state.me.id && row.id !== EXAMPLE_ID)
+    .map(publicItem);
+  try {
+    const res = await fetch("/api/catalog", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: state.me.id,
+        shopName: state.me.shopName || "",
+        intro: state.me.intro || "",
+        items,
+      }),
+    });
+    if (res.ok) return "synced";
+    if (res.status === 404) return "local";
+    return "failed";
+  } catch (err) {
+    return "failed";
+  }
+}
+
+function syncNote(result, whenSynced) {
+  if (result === "synced") return whenSynced;
+  if (result === "local") return "已儲存在這部電腦。";
+  return "已儲存在這部電腦。前台未更新到。";
+}
+
+function render() {
+  const key = [state.view, state.productId, state.editing, state.stallEditing].join("|");
+  if (state.view === "stall") app.innerHTML = stallHtml();
+  else if (state.view === "product") app.innerHTML = productHtml();
+  else app.innerHTML = homeHtml();
+  bind();
+  if (key !== paintKey) {
+    paintKey = key;
+    window.scrollTo(0, 0);
+  }
+}
+
+function homeHtml() {
+  const cards = ROSTER.map((student) => {
+    const count = state.counts[student.id] || 0;
+    return `
+    <button class="who" type="button" data-open="${esc(student.id)}">
+      <span class="who-name">${esc(student.name)}</span>
+      <span class="who-class">${esc(student.klass)}　${esc(student.no)} 號</span>
+      <span class="who-no">${count ? "已放 " + count + " 件" : "撳入去放貨"}</span>
+    </button>`;
+  }).join("");
+  return `
+    <main class="wrap">
+      <header class="top">
+        <img class="mark" src="assets/logo-mark.png" alt="佛教志蓮小學標誌">
+        <div>
+          <p class="eyebrow">佛教志蓮小學</p>
+          <h1>第二學段跳蚤市場</h1>
+          <p class="lead">撳自己的名字，就可以放貨。想睇例子，先撳張老師。</p>
+          ${frontOk ? `<p class="lead"><a class="front-link" href="shop.html">買家前台</a>　同學用 30 積分投票</p>` : ""}
+        </div>
+      </header>
+      <section class="panel">
+        <button class="who example" type="button" data-open="${esc(TEACHER.id)}">
+          <span class="who-tag">例子</span>
+          <span class="who-copy">
+            <span class="who-name">張老師</span>
+            <span class="who-no">撳入去睇點樣賣一件貨</span>
+          </span>
+        </button>
+        <div class="who-grid">${cards}</div>
+      </section>
+    </main>`;
+}
+
+function tileHtml(item, editing) {
+  const src = item.pretty || item.photo || item.poster || "";
+  const pic = src
+    ? `<img alt="${esc(item.title)}" src="${src}">`
+    : `<span class="hint">未有相</span>`;
+  return `
+    <article class="tile">
+      <button class="tile-hit" type="button" data-item="${esc(item.id)}" data-go="${editing ? "edit" : "view"}">
+        <span class="tile-pic">${pic}</span>
+        <span class="tile-name">${esc(item.title)}</span>
+        <span class="tile-price">${esc(priceLabel(item.price))}</span>
+      </button>
+      ${editing ? `
+        <div class="tile-tools">
+          ${state.confirmId === item.id
+            ? `<button class="btn-danger" type="button" data-del="${esc(item.id)}">確定刪除</button>`
+            : `<button class="btn-danger" type="button" data-ask="${esc(item.id)}">刪除</button>`}
+        </div>` : ""}
+    </article>`;
+}
+
+function stallHtml() {
+  const me = state.me;
+  const editing = state.stallEditing;
+  const tiles = state.items.map((item) => tileHtml(item, editing)).join("");
+  const add = editing ? `<button class="tile add" type="button" id="add">加一件貨</button>` : "";
+  const banner = editing ? "" : `
+    <section class="shop-banner">
+      <img class="mark" src="assets/logo-mark.png" alt="">
+      <div>
+        <p class="eyebrow">佛教志蓮小學 · 跳蚤市場</p>
+        <h1>${esc(shopTitle(me))}</h1>
+        <p class="shop-who">${esc(sellerLine(me))}</p>
+        ${me.intro ? `<p class="lead">${esc(me.intro)}</p>` : ""}
+      </div>
+    </section>`;
+  const form = editing ? `
+    <section class="panel">
+      <h2>編輯攤檔</h2>
+      <label for="shopName">攤檔名稱 <span class="hint">買家會見到</span></label>
+      <input id="shopName" type="text" maxlength="16" placeholder="例如 故事小店" value="${esc(me.shopName || "")}">
+      <label for="shopIntro">攤檔介紹</label>
+      <textarea id="shopIntro" maxlength="80" placeholder="例如 歡迎用積分換故事書">${esc(me.intro || "")}</textarea>
+      <div class="actions">
+        <button class="btn" type="button" id="save-shop">儲存攤檔</button>
+        <button class="btn-ghost" type="button" id="cancel-shop">取消</button>
+        <a class="btn-ghost" href="assets/logo-full.png" download="佛教志蓮小學標誌.png">下載學校標誌</a>
+      </div>
+      ${msg()}
+    </section>` : msg();
+  return `
+    <main class="wrap">
+      <div class="bar">
+        <div class="me">
+          <span class="pill">${esc(classLine(me))}</span>
+          <strong>${esc(me.name)}</strong>
+        </div>
+        <div class="actions" style="margin-top:0">
+          <button class="btn-ghost" type="button" id="back">返回</button>
+          ${editing ? "" : `<button class="btn" type="button" id="edit-stall">編輯這個攤檔</button>`}
+        </div>
+      </div>
+      ${banner}
+      ${form}
+      <section class="panel">
+        <h2>貨品${state.items.length ? "（" + state.items.length + "）" : ""}</h2>
+        ${state.items.length && !editing ? `<p class="fine">撳一件貨，就可以睇詳情。</p>` : ""}
+        ${tiles || add ? `<div class="shelf">${tiles}${add}</div>` : `<p class="empty">這個攤檔還沒有貨。撳「編輯這個攤檔」，再加一件。</p>`}
+      </section>
+    </main>`;
+}
+
+function shotsOf(record) {
+  const shots = [];
+  const main = record.pretty || record.photo;
+  if (main) shots.push({ src: main, label: "貨品" });
+  if (record.poster) shots.push({ src: record.poster, label: "海報" });
+  if (record.photo && record.pretty) shots.push({ src: record.photo, label: "原相" });
+  return shots;
+}
+
+function productHtml() {
+  const me = state.me;
+  const editing = state.editing;
+  const item = state.items.find((row) => row.id === state.productId);
+  if (!editing && !item) {
+    return `
+      <main class="wrap">
+        <section class="panel">
+          <h2>找不到這件貨</h2>
+          <button class="btn" type="button" id="back-stall">返回攤檔</button>
+        </section>
+      </main>`;
+  }
+  const record = editing ? state.draft : item;
+  const shots = shotsOf(record);
+  if (state.shot >= shots.length) state.shot = 0;
+  const current = shots[state.shot];
+  const parts = priceParts(record.price);
+  const thumbs = shots.map((shot, index) => `
+    <button class="thumb${index === state.shot ? " on" : ""}" type="button" data-shot="${index}" aria-label="${esc(shot.label)}">
+      <img alt="" src="${shot.src}">
+    </button>`).join("");
+  const stage = current
+    ? `<div class="stage"><img alt="${esc(record.title || "貨品")}" src="${current.src}"></div>`
+    : `<div class="stage empty-stage"><span class="hint">未有相片</span></div>`;
+  const tools = editing ? `
+    <div class="actions">
+      <label class="file">上載相片<input id="photo" type="file" accept="image/*"></label>
+      <button class="btn" type="button" id="ai" ${state.busy ? "disabled" : ""}>${state.busy === "ai" ? "AI 美化中…" : "AI 美化相片"}</button>
+      <button class="btn-ghost" type="button" id="make" ${state.busy ? "disabled" : ""}>用這張相整海報</button>
+      <label class="file">上載自己整的海報<input id="own" type="file" accept="image/*"></label>
+      <a class="btn-ghost" href="assets/logo-full.png" download="佛教志蓮小學標誌.png">下載學校標誌</a>
+      ${record.poster ? `<button class="btn-ghost" type="button" id="down-draft">下載海報</button>` : ""}
+    </div>
+    <p class="fine">海報會有物品相、價錢、佛教志蓮小學同學校標誌。AI 美化只整理背景同光線，貨品保持原樣。</p>` : "";
+  const titleBlock = editing ? `
+    <label for="title">物品名稱</label>
+    <input id="title" type="text" maxlength="24" placeholder="例如 故事書" value="${esc(record.title)}">
+    <label for="price">價錢 <span class="hint">用積分</span></label>
+    <input id="price" type="text" inputmode="numeric" maxlength="12" placeholder="例如 15" value="${esc(record.price)}">
+    <label for="blurb">一句介紹</label>
+    <input id="blurb" type="text" maxlength="40" placeholder="例如 九成新，頁面齊" value="${esc(record.blurb)}">
+    <label for="condition">狀況</label>
+    <select id="condition">
+      <option value=""${record.condition ? "" : " selected"}>未選</option>
+      <option value="全新"${record.condition === "全新" ? " selected" : ""}>全新</option>
+      <option value="九成新"${record.condition === "九成新" ? " selected" : ""}>九成新</option>
+      <option value="有使用痕跡"${record.condition === "有使用痕跡" ? " selected" : ""}>有使用痕跡</option>
+    </select>` : `
+    <p class="sku">跳蚤市場貨品</p>
+    <h1>${esc(record.title || "未命名")}</h1>
+    <p class="mall-price"><b>${esc(parts.num)}</b>${parts.unit ? `<span>${esc(parts.unit)}</span>` : ""}</p>
+    ${record.blurb ? `<p class="blurb">${esc(record.blurb)}</p>` : ""}
+    <dl class="specs">
+      <div><dt>賣家</dt><dd>${esc(me.name)}</dd></div>
+      <div><dt>班別</dt><dd>${esc(classLine(me))}</dd></div>
+      ${record.condition ? `<div><dt>狀況</dt><dd>${esc(record.condition)}</dd></div>` : ""}
+    </dl>
+    <ul class="bullets">
+      <li>由 ${esc(me.name)} 出售</li>
+      <li>課堂用積分卡</li>
+      <li>${esc(shopTitle(me))}</li>
+    </ul>`;
+  const detailBlock = editing ? `
+    <textarea id="detail" maxlength="300" placeholder="寫清楚這件貨的樣子、新舊、有什麼配件" aria-label="商品簡介">${esc(record.detail)}</textarea>` : (
+    record.detail && record.detail.trim()
+      ? `<p class="prose">${esc(record.detail)}</p>`
+      : `<p class="empty">未寫介紹。</p>`
+  );
+  const buyerActions = editing ? `
+    <div class="actions">
+      <button class="btn" type="button" id="save" ${state.busy ? "disabled" : ""}>儲存這件貨</button>
+      <button class="btn-ghost" type="button" id="cancel-edit">取消</button>
+      ${state.productId
+        ? (state.confirmId === state.productId
+          ? `<button class="btn-danger" type="button" data-del="${esc(state.productId)}">確定刪除</button>`
+          : `<button class="btn-danger" type="button" data-ask="${esc(state.productId)}">刪除這件貨</button>`)
+        : ""}
+    </div>` : `
+    <div class="actions">
+      <button class="btn" type="button" id="edit-product">編輯這件貨</button>
+      <button class="btn-ghost" type="button" id="back-stall">返回攤檔</button>
+      ${record.poster ? `<button class="btn-ghost" type="button" data-down="${esc(item.id)}">下載海報</button>` : ""}
+    </div>`;
+  const others = !editing
+    ? state.items.filter((row) => row.id !== state.productId)
+    : [];
+  const more = others.length ? `
+    <section class="panel">
+      <h2>同檔其他貨品</h2>
+      <div class="shelf">${others.map((row) => tileHtml(row, false)).join("")}</div>
+    </section>` : "";
+  return `
+    <main class="wrap">
+      <nav class="crumb">
+        <button type="button" id="crumb-home">跳蚤市場</button>
+        <span>/</span>
+        <button type="button" id="crumb-stall">${esc(shopTitle(me))}</button>
+        <span>/</span>
+        <span class="crumb-now">${esc(record.title || (editing ? "新的一件貨" : "貨品"))}</span>
+      </nav>
+      <section class="sheet">
+        <div class="product-top">
+          <div class="gallery">
+            ${stage}
+            ${thumbs ? `<div class="thumbs">${thumbs}</div>` : ""}
+            ${tools}
+          </div>
+          <div class="buy">
+            ${titleBlock}
+            ${msg()}
+            ${buyerActions}
+          </div>
+        </div>
+      </section>
+      <section class="sheet block">
+        <h2>商品簡介</h2>
+        ${detailBlock}
+      </section>
+      <section class="sheet block about-shop">
+        <h2>關於這個攤檔</h2>
+        <p class="shop-line"><strong>${esc(shopTitle(me))}</strong></p>
+        <p class="sold">${esc(sellerLine(me))}</p>
+        ${me.intro ? `<p class="prose">${esc(me.intro)}</p>` : ""}
+        <div class="actions">
+          <button class="btn-ghost" type="button" id="enter-stall">進入攤檔</button>
+        </div>
+      </section>
+      ${more}
+    </main>`;
+}
+
+function msg() {
+  return `${state.error ? `<div class="error">${esc(state.error)}</div>` : ""}${state.note ? `<div class="note">${esc(state.note)}</div>` : ""}`;
+}
+
+function bind() {
+  app.querySelectorAll("[data-open]").forEach((button) => {
+    button.addEventListener("click", () => openStudent(button.dataset.open));
+  });
+  app.querySelectorAll("[data-item]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.dataset.go === "edit") {
+        rememberShop().then(() => startEditProduct(button.dataset.item));
+      } else {
+        openProduct(button.dataset.item);
+      }
+    });
+  });
+  app.querySelectorAll("[data-shot]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.shot = Number(button.dataset.shot) || 0;
+      render();
+    });
+  });
+  app.querySelectorAll("[data-down]").forEach((button) => {
+    button.addEventListener("click", () => downloadItem(button.dataset.down));
+  });
+  app.querySelectorAll("[data-ask]").forEach((button) => {
+    button.addEventListener("click", () => {
+      captureDraft();
+      captureShop();
+      state.confirmId = button.dataset.ask;
+      render();
+    });
+  });
+  app.querySelectorAll("[data-del]").forEach((button) => {
+    button.addEventListener("click", () => removeItem(button.dataset.del));
+  });
+
+  const back = app.querySelector("#back");
+  if (back) back.addEventListener("click", goHome);
+  const editStall = app.querySelector("#edit-stall");
+  if (editStall) editStall.addEventListener("click", beginStallEdit);
+  const saveShopBtn = app.querySelector("#save-shop");
+  if (saveShopBtn) saveShopBtn.addEventListener("click", saveShop);
+  const cancelShop = app.querySelector("#cancel-shop");
+  if (cancelShop) cancelShop.addEventListener("click", cancelStallEdit);
+  const add = app.querySelector("#add");
+  if (add) add.addEventListener("click", () => {
+    rememberShop().then(addProduct);
+  });
+
+  const shopName = app.querySelector("#shopName");
+  const shopIntro = app.querySelector("#shopIntro");
+  if (shopName) shopName.addEventListener("input", () => { state.me.shopName = shopName.value; });
+  if (shopIntro) shopIntro.addEventListener("input", () => { state.me.intro = shopIntro.value; });
+
+  for (const id of ["title", "price", "blurb", "detail", "condition"]) {
+    const el = app.querySelector("#" + id);
+    if (el) el.addEventListener("input", () => { state.draft[id] = el.value; });
+  }
+  const photo = app.querySelector("#photo");
+  if (photo) photo.addEventListener("change", () => onPhoto(photo.files[0]));
+  const own = app.querySelector("#own");
+  if (own) own.addEventListener("change", () => onOwnPoster(own.files[0]));
+  const ai = app.querySelector("#ai");
+  if (ai) ai.addEventListener("click", () => { captureDraft(); beautify(); });
+  const make = app.querySelector("#make");
+  if (make) make.addEventListener("click", () => { captureDraft(); makePoster("made"); });
+  const save = app.querySelector("#save");
+  if (save) save.addEventListener("click", () => { captureDraft(); saveItem(); });
+  const cancelEdit = app.querySelector("#cancel-edit");
+  if (cancelEdit) cancelEdit.addEventListener("click", cancelProductEdit);
+  const editProduct = app.querySelector("#edit-product");
+  if (editProduct) editProduct.addEventListener("click", () => startEditProduct(state.productId));
+  const downDraft = app.querySelector("#down-draft");
+  if (downDraft) downDraft.addEventListener("click", downloadDraftPoster);
+
+  for (const id of ["back-stall", "crumb-stall", "enter-stall"]) {
+    const button = app.querySelector("#" + id);
+    if (button) button.addEventListener("click", backToStall);
+  }
+  const crumbHome = app.querySelector("#crumb-home");
+  if (crumbHome) crumbHome.addEventListener("click", goHome);
+}
+
+function captureDraft() {
+  for (const id of ["title", "price", "blurb", "detail", "condition"]) {
+    const el = document.querySelector("#" + id);
+    if (el) state.draft[id] = el.value;
+  }
+}
+
+function captureShop() {
+  if (!state.me) return;
+  const name = document.querySelector("#shopName");
+  const intro = document.querySelector("#shopIntro");
+  if (name) state.me.shopName = name.value.trim();
+  if (intro) state.me.intro = intro.value.trim();
+}
+
+async function rememberShop() {
+  if (!state.stallEditing || !state.me) return;
+  captureShop();
+  await dbPut("students", {
+    id: state.me.id,
+    klass: state.me.klass,
+    no: state.me.no,
+    name: state.me.name,
+    shopName: state.me.shopName || "",
+    intro: state.me.intro || "",
+    updated: Date.now(),
+  });
+  state.shopBackup = {
+    shopName: state.me.shopName || "",
+    intro: state.me.intro || "",
+  };
+}
+
+async function goHome() {
+  state.view = "home";
+  state.me = null;
+  state.editing = false;
+  state.stallEditing = false;
+  state.productId = "";
+  state.draft = blankDraft();
+  state.error = "";
+  state.note = "";
+  state.confirmId = "";
+  await loadCounts();
+  render();
+}
+
+function beginStallEdit() {
+  state.shopBackup = {
+    shopName: state.me.shopName || "",
+    intro: state.me.intro || "",
+  };
+  state.stallEditing = true;
+  state.note = "";
+  state.error = "";
+  state.confirmId = "";
+  render();
+}
+
+function cancelStallEdit() {
+  if (state.shopBackup && state.me) {
+    state.me.shopName = state.shopBackup.shopName;
+    state.me.intro = state.shopBackup.intro;
+  }
+  state.stallEditing = false;
+  state.confirmId = "";
+  state.note = "";
+  state.error = "";
+  render();
+}
+
+async function saveShop() {
+  captureShop();
+  state.error = "";
+  try {
+    await dbPut("students", {
+      id: state.me.id,
+      klass: state.me.klass,
+      no: state.me.no,
+      name: state.me.name,
+      shopName: state.me.shopName || "",
+      intro: state.me.intro || "",
+      updated: Date.now(),
+    });
+    state.stallEditing = false;
+    state.note = syncNote(await publishStall(), "攤檔已儲存。買家前台會見到。");
+  } catch (err) {
+    state.error = "攤檔未儲存到。";
+  }
+  render();
+}
+
+function backToStall() {
+  captureDraft();
+  state.view = "stall";
+  state.editing = false;
+  state.productId = "";
+  state.confirmId = "";
+  state.error = "";
+  state.note = "";
+  state.shot = 0;
+  render();
+}
+
+function addProduct() {
+  state.productId = "";
+  state.view = "product";
+  state.editing = true;
+  state.draft = blankDraft();
+  state.shot = 0;
+  state.error = "";
+  state.note = "";
+  state.confirmId = "";
+  render();
+}
+
+function openProduct(id) {
+  if (!state.items.some((row) => row.id === id)) return;
+  state.productId = id;
+  state.view = "product";
+  state.editing = false;
+  state.shot = 0;
+  state.error = "";
+  state.note = "";
+  state.confirmId = "";
+  render();
+}
+
+function startEditProduct(id) {
+  const item = state.items.find((row) => row.id === id);
+  if (!item) return;
+  state.productId = id;
+  state.view = "product";
+  state.editing = true;
+  state.draft = draftFromItem(item);
+  state.shot = 0;
+  state.error = "";
+  state.note = "";
+  state.confirmId = "";
+  render();
+}
+
+function cancelProductEdit() {
+  state.editing = false;
+  state.error = "";
+  state.note = "";
+  state.confirmId = "";
+  if (!state.productId) {
+    state.view = "stall";
+    state.draft = blankDraft();
+  }
+  render();
+}
+
+async function openStudent(id) {
+  const student = findStudent(id);
+  if (!student) return;
+  const saved = await dbGet("students", id);
+  state.me = {
+    ...student,
+    shopName: saved?.shopName || student.shopName || "",
+    intro: saved?.intro || student.intro || "",
+  };
+  state.view = "stall";
+  state.editing = false;
+  state.stallEditing = false;
+  state.productId = "";
+  state.draft = blankDraft();
+  state.error = "";
+  state.note = "";
+  state.confirmId = "";
+  state.shot = 0;
+  await loadItems();
+  if (state.me.id !== TEACHER.id && state.items.some((row) => row.id !== EXAMPLE_ID)) {
+    if (await publishStall() === "failed") state.note = "這部電腦有貨，但前台未更新到。";
+  }
+  render();
+}
+
+async function fileToDataUrl(file, edge, quality) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", quality);
+}
+
+async function onPhoto(file) {
+  if (!file) return;
+  captureDraft();
+  state.error = "";
+  state.note = "";
+  try {
+    state.draft.photo = await fileToDataUrl(file, 1280, 0.86);
+    state.draft.pretty = "";
+    state.shot = 0;
+    state.note = "相片已放好。可以 AI 美化，或者直接整海報。";
+  } catch (err) {
+    state.error = "這張相片讀不到，請再選一張。";
+  }
+  render();
+}
+
+async function onOwnPoster(file) {
+  if (!file) return;
+  captureDraft();
+  state.error = "";
+  try {
+    state.draft.poster = await fileToDataUrl(file, 1600, 0.88);
+    state.draft.posterKind = "upload";
+    state.shot = 1;
+    state.note = "已用你自己整的海報。撳儲存就放到這件貨。";
+  } catch (err) {
+    state.error = "這張海報讀不到，請再選一張。";
+  }
+  render();
+}
+
+async function beautify() {
+  const source = state.draft.photo;
+  if (!source) {
+    state.error = "先上載物品相片。";
+    render();
+    return;
+  }
+  state.busy = "ai";
+  state.error = "";
+  state.note = "AI 正在整理這張相的背景同光線。";
+  render();
+  try {
+    const res = await fetch("/api/beautify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: source }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "AI 美化暫時用不到。");
+    state.draft.pretty = data.image;
+    state.shot = 0;
+    state.note = "美化好了。貨品仍是原來那一件。可以整海報。";
+    if (state.draft.posterKind === "made") await makePoster("made", true);
+  } catch (err) {
+    state.error = err.message || "AI 美化暫時用不到。你可以先用原相整海報。";
+    state.note = "";
+  } finally {
+    state.busy = "";
+    render();
+  }
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("圖片載入失敗"));
+    image.src = src;
+  });
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function wrapText(ctx, text, maxWidth) {
+  const chars = [...text];
+  const lines = [];
+  let line = "";
+  for (const ch of chars) {
+    const next = line + ch;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line);
+      line = ch;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, 2);
+}
+
+async function drawPoster() {
+  const draft = state.draft;
+  const photo = draft.pretty || draft.photo;
+  if (!photo) throw new Error("先上載物品相片。");
+  if (!draft.title.trim()) throw new Error("請寫物品名稱。");
+  if (!String(draft.price).trim()) throw new Error("請寫價錢。");
+  const [item, mark] = await Promise.all([
+    loadImage(photo),
+    loadImage("assets/logo-mark.png"),
+  ]);
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1440;
+  const ctx = canvas.getContext("2d");
+  const cream = ctx.createLinearGradient(0, 0, 0, 1440);
+  cream.addColorStop(0, "#f7f1e6");
+  cream.addColorStop(1, "#efe4d0");
+  ctx.fillStyle = cream;
+  ctx.fillRect(0, 0, 1080, 1440);
+
+  ctx.fillStyle = "#246246";
+  ctx.fillRect(0, 0, 1080, 250);
+  ctx.fillStyle = "#b8893d";
+  ctx.fillRect(0, 250, 1080, 8);
+  ctx.drawImage(mark, 56, 36, 176, 176);
+  ctx.fillStyle = "#fffaf3";
+  ctx.font = "700 64px PingFang HK, PingFang TC, sans-serif";
+  ctx.fillText("佛教志蓮小學", 260, 118);
+  ctx.font = "500 32px PingFang HK, PingFang TC, sans-serif";
+  ctx.fillStyle = "#d7eccf";
+  ctx.fillText("第二學段 · 實戰跳蚤市場", 264, 176);
+
+  const frame = { x: 150, y: 286, w: 780, h: 700 };
+  ctx.save();
+  ctx.shadowColor = "rgba(40, 60, 30, 0.18)";
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 16;
+  roundRect(ctx, frame.x, frame.y, frame.w, frame.h, 28);
+  ctx.fillStyle = "#fffaf3";
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  roundRect(ctx, frame.x + 18, frame.y + 18, frame.w - 36, frame.h - 36, 20);
+  ctx.clip();
+  const boxW = frame.w - 36;
+  const boxH = frame.h - 36;
+  const scale = Math.min(boxW / item.width, boxH / item.height);
+  const dw = item.width * scale;
+  const dh = item.height * scale;
+  ctx.drawImage(item, frame.x + 18 + (boxW - dw) / 2, frame.y + 18 + (boxH - dh) / 2, dw, dh);
+  ctx.restore();
+
+  ctx.fillStyle = "#1c2b22";
+  ctx.font = "700 54px PingFang HK, PingFang TC, sans-serif";
+  const titleLines = wrapText(ctx, draft.title.trim(), 920);
+  titleLines.forEach((line, index) => ctx.fillText(line, 78, 1076 + index * 62));
+
+  const price = priceLabel(draft.price);
+  ctx.font = "800 48px PingFang HK, PingFang TC, sans-serif";
+  const priceW = Math.min(924, Math.max(280, ctx.measureText(price).width + 72));
+  const priceY = 1188;
+  roundRect(ctx, 78, priceY, priceW, 96, 48);
+  ctx.fillStyle = "#246246";
+  ctx.fill();
+  ctx.fillStyle = "#fffaf3";
+  ctx.fillText(price, 78 + 36, priceY + 64);
+
+  ctx.fillStyle = "#184832";
+  ctx.fillRect(0, 1328, 1080, 112);
+  ctx.fillStyle = "#fffaf3";
+  ctx.font = "600 34px PingFang HK, PingFang TC, sans-serif";
+  const who = state.me.no
+    ? `${state.me.klass}　${state.me.no} 號　${state.me.name}`
+    : `${state.me.name}　示範`;
+  ctx.fillText(who, 78, 1396);
+
+  return canvas.toDataURL("image/jpeg", 0.9);
+}
+
+async function makePoster(kind, silent) {
+  state.error = "";
+  try {
+    state.draft.poster = await drawPoster();
+    state.draft.posterKind = kind;
+    state.shot = 1;
+    if (!silent) state.note = "海報整好了。合適就儲存。";
+  } catch (err) {
+    state.error = err.message || "海報未整成。";
+    if (silent) throw err;
+  }
+  if (!silent) render();
+}
+
+async function saveItem() {
+  state.error = "";
+  try {
+    if (state.draft.posterKind !== "upload") await makePoster("made", true);
+    if (!state.draft.poster) throw new Error("請先整海報，或上載自己的海報。");
+    const existing = state.items.find((row) => row.id === state.productId);
+    const item = {
+      id: existing ? existing.id : uid(),
+      studentId: state.me.id,
+      title: state.draft.title.trim(),
+      price: String(state.draft.price).trim(),
+      blurb: state.draft.blurb.trim(),
+      detail: state.draft.detail.trim(),
+      condition: state.draft.condition,
+      photo: state.draft.photo,
+      pretty: state.draft.pretty,
+      poster: state.draft.poster,
+      posterKind: state.draft.posterKind || "made",
+      created: existing?.created || Date.now(),
+      updated: Date.now(),
+    };
+    await dbPut("items", item);
+    state.productId = item.id;
+    state.editing = false;
+    state.shot = 0;
+    await loadItems();
+    state.note = syncNote(await publishStall(), "已儲存。買家前台會見到。");
+  } catch (err) {
+    state.error = err.message || "未儲存到。";
+  }
+  render();
+}
+
+function downloadItem(id) {
+  const item = state.items.find((row) => row.id === id);
+  if (!item || !item.poster) return;
+  const link = document.createElement("a");
+  link.href = item.poster;
+  link.download = `${state.me.klass}${state.me.no}-${item.title}-海報.jpg`;
+  link.click();
+}
+
+function downloadDraftPoster() {
+  if (!state.draft.poster || !state.me) return;
+  const link = document.createElement("a");
+  link.href = state.draft.poster;
+  link.download = `${state.me.klass}${state.me.no}-${state.draft.title || "海報"}-海報.jpg`;
+  link.click();
+}
+
+async function removeItem(id) {
+  if (id === EXAMPLE_ID) {
+    const rows = await dbAll("items");
+    const saved = rows.some((row) => row.id === EXAMPLE_ID);
+    if (saved) await dbDelete("items", id);
+    state.confirmId = "";
+    state.note = saved ? "已還原老師個例子。" : "這件是老師例子，留俾同學睇。";
+    if (state.productId === id) {
+      state.productId = "";
+      state.view = "stall";
+      state.editing = false;
+      state.draft = blankDraft();
+    }
+    await loadItems();
+    render();
+    return;
+  }
+  await dbDelete("items", id);
+  state.confirmId = "";
+  if (state.productId === id) {
+    state.productId = "";
+    state.view = "stall";
+    state.editing = false;
+    state.draft = blankDraft();
+  }
+  await loadItems();
+  state.note = syncNote(await publishStall(), "已刪除這件貨。");
+  render();
+}
+
+async function main() {
+  await probeFront();
+  await loadCounts();
+  render();
+}
+
+main();
