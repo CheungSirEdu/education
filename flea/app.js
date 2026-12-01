@@ -329,7 +329,7 @@ function homeHtml() {
         <div>
           <p class="eyebrow">佛教志蓮小學</p>
           <h1>第二學段跳蚤市場</h1>
-          ${frontOk ? `<p class="lead"><a class="front-link" href="shop.html">買家前台</a>　同學用 30 積分投票</p>` : ""}
+          ${frontOk ? `<p class="lead"><a class="front-link" href="shop.html">買家前台</a></p>` : ""}
           <a class="btn-ghost logo-download" href="assets/logo-full.png" download="佛教志蓮小學標誌.png" target="_blank" rel="noopener">下載學校標誌</a>
         </div>
       </header>
