@@ -503,6 +503,17 @@ a.btn-ghost {
 .shop-banner .shop-who { color: #d7eccf; }
 .shop-banner h1 { color: #fff; }
 .shop-who { margin: 6px 0 0; font-weight: 700; }
+.stall-banner,
+.banner-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 12px 0 0;
+  border-radius: 16px;
+  background: #efe6d6;
+  object-fit: contain;
+}
+.banner-preview { margin-bottom: 12px; }
 
 .shelf {
   display: grid;

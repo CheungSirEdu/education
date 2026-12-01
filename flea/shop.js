@@ -31,6 +31,7 @@ const state = {
   no: "",
   voter: null,
   sellerId: "",
+  cover: null,
   items: [],
   votes: [],
   left: WALLET,
@@ -110,6 +111,7 @@ async function api(path, body) {
 function render() {
   const key = [state.view, state.sellerId, state.voter && state.voter.id].join("|");
   if (state.view === "sellers") app.innerHTML = sellersHtml();
+  else if (state.view === "cover") app.innerHTML = coverHtml();
   else if (state.view === "stall") app.innerHTML = stallHtml();
   else if (state.view === "income") app.innerHTML = incomeHtml();
   else app.innerHTML = gateHtml();
@@ -241,6 +243,37 @@ function productCard(item) {
     </article>`;
 }
 
+function coverHtml() {
+  const seller = sellerById(state.sellerId);
+  const cover = state.cover || {};
+  const title = seller ? seller.name : "攤檔";
+  const line = seller ? `${seller.klass}　${seller.no} 號` : "";
+  const shop = cover.shopName ? `　${cover.shopName}` : "";
+  const image = cover.banner
+    ? `<img class="stall-banner" alt="攤檔橫額" src="${esc(cover.banner)}">`
+    : `<p class="lead">此攤檔尚未上載橫額。</p>`;
+  return `
+    <main class="wrap">
+      ${walletHtml()}
+      ${banner()}
+      <div class="crumb">
+        <button type="button" id="back-sellers">14 個攤檔</button>
+        <span class="crumb-now">${esc(title)}</span>
+      </div>
+      <section class="panel">
+        <div class="stall-head">
+          <h2>${esc(title)}</h2>
+          <p>${esc(line)}${esc(shop)}</p>
+          ${cover.intro ? `<p class="lead">${esc(cover.intro)}</p>` : ""}
+        </div>
+        ${state.cover ? image : `<p class="lead">正在讀取橫額。</p>`}
+        <div class="actions">
+          <button class="btn" type="button" id="enter-goods">查看貨品</button>
+        </div>
+      </section>
+    </main>`;
+}
+
 function stallHtml() {
   const seller = sellerById(state.sellerId);
   const rows = seller && seller.example
@@ -257,7 +290,7 @@ function stallHtml() {
       ${walletHtml()}
       ${banner()}
       <div class="crumb">
-        <button type="button" id="back-sellers">14 個攤檔</button>
+        <button type="button" id="back-cover">${seller && seller.example ? "14 個攤檔" : "返回橫額"}</button>
         <span class="crumb-now">${esc(title)}</span>
       </div>
       <section class="panel">
@@ -325,6 +358,28 @@ function bind() {
   if (backSellers) backSellers.addEventListener("click", () => {
     state.view = "sellers";
     state.sellerId = "";
+    state.cover = null;
+    state.error = "";
+    state.note = "";
+    render();
+  });
+  const backCover = document.querySelector("#back-cover");
+  if (backCover) backCover.addEventListener("click", () => {
+    const seller = sellerById(state.sellerId);
+    state.error = "";
+    state.note = "";
+    if (seller && seller.example) {
+      state.view = "sellers";
+      state.sellerId = "";
+      state.cover = null;
+    } else {
+      state.view = "cover";
+    }
+    render();
+  });
+  const enterGoods = document.querySelector("#enter-goods");
+  if (enterGoods) enterGoods.addEventListener("click", () => {
+    state.view = "stall";
     state.error = "";
     state.note = "";
     render();
@@ -381,6 +436,7 @@ function leaveVoter(clear) {
   state.voter = null;
   state.view = "gate";
   state.sellerId = "";
+  state.cover = null;
   state.productId = "";
   state.votes = [];
   state.left = WALLET;
@@ -390,13 +446,28 @@ function leaveVoter(clear) {
   render();
 }
 
-function openSeller(id) {
-  if (!sellerById(id)) return;
+async function openSeller(id) {
+  const seller = sellerById(id);
+  if (!seller) return;
   state.sellerId = id;
-  state.view = "stall";
   state.error = "";
   state.note = "";
+  if (seller.example) {
+    state.view = "stall";
+    state.cover = null;
+    render();
+    return;
+  }
+  state.view = "cover";
+  state.cover = null;
   render();
+  try {
+    state.cover = await api("/api/shop?seller=" + encodeURIComponent(id));
+  } catch (err) {
+    state.error = "未能讀取攤檔橫額。";
+    state.cover = {};
+  }
+  if (state.view === "cover" && state.sellerId === id) render();
 }
 
 async function chooseVoter(id) {
@@ -421,14 +492,15 @@ async function refreshMarket(quiet) {
     state.votes = data.votes || [];
     state.left = Number.isFinite(data.left) ? data.left : WALLET;
     if (!quiet) state.error = "";
-    if (state.view === "stall" && state.sellerId && !sellerById(state.sellerId)) {
+    if ((state.view === "stall" || state.view === "cover") && state.sellerId && !sellerById(state.sellerId)) {
       state.view = "sellers";
       state.sellerId = "";
+      state.cover = null;
     }
   } catch (err) {
     state.error = "未能連接投票。請老師確認網站是否已經開啟。";
   }
-  if (state.view === "sellers" || state.view === "stall") render();
+  if (state.view === "sellers" || state.view === "stall" || state.view === "cover") render();
 }
 
 async function castVote(action) {
@@ -512,7 +584,7 @@ async function main() {
   }
   render();
   timer = setInterval(() => {
-    if ((state.view === "sellers" || state.view === "stall") && state.voter && !state.busy) {
+    if ((state.view === "sellers" || state.view === "stall" || state.view === "cover") && state.voter && !state.busy) {
       refreshMarket(true);
     }
   }, 20000);
