@@ -24,6 +24,18 @@ const EXAMPLE_ITEM = {
   example: true,
 };
 
+// 前台最上面的廣告橫額。而家只有老師例子，之後先加入同學的貨。
+const ADS = [
+  {
+    sellerId: TEACHER.id,
+    kicker: "例子",
+    title: EXAMPLE_ITEM.title,
+    line: TEACHER.shopName,
+    price: EXAMPLE_ITEM.price,
+    photo: EXAMPLE_ITEM.photo,
+  },
+];
+
 const state = {
   view: "gate",
   classes: [],
@@ -43,11 +55,14 @@ const state = {
   error: "",
   confirmReset: false,
   busy: false,
+  adIndex: 0,
 };
 
 const app = document.querySelector("#app");
 let paintKey = "";
 let timer = 0;
+let adTimer = 0;
+let adSwipe = false;
 
 function esc(text) {
   return String(text ?? "")
@@ -191,6 +206,38 @@ function walletHtml() {
     </section>`;
 }
 
+function adsHtml() {
+  if (!ADS.length) return "";
+  const total = ADS.length;
+  const index = ((state.adIndex || 0) % total + total) % total;
+  state.adIndex = index;
+  const slides = ADS.map((ad) => `
+    <button class="hero-slide" type="button" data-seller="${esc(ad.sellerId)}">
+      <span class="hero-copy">
+        <span class="hero-kicker">${esc(ad.kicker)}</span>
+        <span class="hero-title">${esc(ad.title)}</span>
+        <span class="hero-line">${esc(ad.line)}</span>
+        <span class="hero-price"><b>${esc(ad.price)}</b><span>積分</span></span>
+        <span class="hero-cta">立即查看</span>
+      </span>
+      <span class="hero-photo"><img alt="" src="${esc(ad.photo)}"></span>
+      <span class="hero-tag">廣告</span>
+    </button>`).join("");
+  const pages = ADS.map((_, i) => `
+    <button class="hero-page${i === index ? " is-on" : ""}" type="button" data-ad="${i}" aria-label="第 ${i + 1} 則廣告"${i === index ? ' aria-current="true"' : ""}>${i + 1}</button>`).join("");
+  const arrows = total > 1 ? `
+    <button class="hero-arrow prev" type="button" aria-label="上一則廣告"></button>
+    <button class="hero-arrow next" type="button" aria-label="下一則廣告"></button>` : "";
+  return `
+    <section class="hero-ads" aria-label="廣告">
+      <div class="hero-viewport">
+        <div class="hero-track" style="transform:translateX(-${index * 100}%)">${slides}</div>
+        ${arrows}
+      </div>
+      <div class="hero-pages">${pages}</div>
+    </section>`;
+}
+
 function sellersHtml() {
   const cards = state.sellers.map((seller) => `
     <button class="who" type="button" data-seller="${esc(seller.id)}">
@@ -201,6 +248,7 @@ function sellersHtml() {
   return `
     <main class="wrap">
       ${mallHeader()}
+      ${adsHtml()}
       ${walletHtml()}
       ${banner()}
       <section class="panel">
@@ -351,8 +399,15 @@ function bind() {
     confirmLogin();
   });
   app.querySelectorAll("[data-seller]").forEach((button) => {
-    button.addEventListener("click", () => openSeller(button.dataset.seller));
+    button.addEventListener("click", () => {
+      if (adSwipe) {
+        adSwipe = false;
+        return;
+      }
+      openSeller(button.dataset.seller);
+    });
   });
+  bindAds();
   app.querySelectorAll("[data-buy]").forEach((button) => {
     button.addEventListener("click", () => {
       state.productId = button.dataset.buy;
@@ -404,6 +459,56 @@ function bind() {
   });
   const yes = document.querySelector("#reset-yes");
   if (yes) yes.addEventListener("click", () => resetVotes());
+}
+
+function bindAds() {
+  clearInterval(adTimer);
+  const root = document.querySelector(".hero-ads");
+  if (!root || ADS.length < 2) return;
+  const total = ADS.length;
+  const go = (next) => {
+    state.adIndex = (next + total) % total;
+    const track = root.querySelector(".hero-track");
+    if (track) track.style.transform = `translateX(-${state.adIndex * 100}%)`;
+    root.querySelectorAll(".hero-page").forEach((button, i) => {
+      const on = i === state.adIndex;
+      button.classList.toggle("is-on", on);
+      if (on) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+    });
+  };
+  const prev = root.querySelector(".hero-arrow.prev");
+  const next = root.querySelector(".hero-arrow.next");
+  if (prev) prev.addEventListener("click", () => go(state.adIndex - 1));
+  if (next) next.addEventListener("click", () => go(state.adIndex + 1));
+  root.querySelectorAll("[data-ad]").forEach((button) => {
+    button.addEventListener("click", () => go(Number(button.dataset.ad)));
+  });
+  let startX = 0;
+  let moved = false;
+  root.addEventListener("pointerdown", (event) => {
+    startX = event.clientX;
+    moved = false;
+  });
+  root.addEventListener("pointermove", (event) => {
+    if (Math.abs(event.clientX - startX) > 12) moved = true;
+  });
+  root.addEventListener("pointerup", (event) => {
+    if (!moved) return;
+    const dx = event.clientX - startX;
+    if (Math.abs(dx) < 40) return;
+    adSwipe = true;
+    go(state.adIndex + (dx < 0 ? 1 : -1));
+  });
+  const play = () => {
+    clearInterval(adTimer);
+    adTimer = setInterval(() => go(state.adIndex + 1), 5000);
+  };
+  play();
+  root.addEventListener("pointerenter", () => clearInterval(adTimer));
+  root.addEventListener("pointerleave", play);
+  root.addEventListener("focusin", () => clearInterval(adTimer));
+  root.addEventListener("focusout", play);
 }
 
 function confirmLogin() {
