@@ -176,7 +176,6 @@ function walletHtml() {
       </div>
       <div class="wallet-who">
         <p>${esc(me.klass)}　${esc(me.no)} 號<br>${esc(me.name)}</p>
-        <button type="button" id="switch">更換同學</button>
       </div>
     </section>`;
 }
@@ -382,8 +381,6 @@ function bind() {
   if (backGate) backGate.addEventListener("click", () => leaveVoter(false));
   const openIncome = document.querySelector("#open-income");
   if (openIncome) openIncome.addEventListener("click", () => openIncomeView());
-  const switcher = document.querySelector("#switch");
-  if (switcher) switcher.addEventListener("click", () => leaveVoter(true));
   const ask = document.querySelector("#reset-ask");
   if (ask) ask.addEventListener("click", () => {
     state.confirmReset = true;
