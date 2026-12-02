@@ -388,6 +388,7 @@ function stallHtml() {
       <label>橫額</label>
       <p class="fine">請用人工智能製作一張海報，然後上載到此處。買家進入攤檔時會先看到這張橫額，再按入去才看到貨品。</p>
       ${me.banner ? `<img class="banner-preview" alt="橫額預覽" src="${esc(me.banner)}">` : `<p class="hint">尚未上載橫額</p>`}
+      ${me.banner ? `<button class="btn-danger banner-delete" type="button" id="delete-banner">刪除橫額</button>` : ""}
       <label class="file banner-upload">上載橫額<input id="banner-file" type="file" accept="image/*"></label>
       <div class="actions stall-save">
         <button class="btn" type="button" id="save-shop">儲存</button>
@@ -600,6 +601,14 @@ function bind() {
   if (editStall) editStall.addEventListener("click", beginStallEdit);
   const saveShopBtn = app.querySelector("#save-shop");
   if (saveShopBtn) saveShopBtn.addEventListener("click", saveShop);
+  const deleteBanner = app.querySelector("#delete-banner");
+  if (deleteBanner) deleteBanner.addEventListener("click", () => {
+    captureShop();
+    state.me.banner = "";
+    state.error = "";
+    state.note = "橫額已刪除。請再上載，然後按「儲存」。";
+    render();
+  });
   const cancelShop = app.querySelector("#cancel-shop");
   if (cancelShop) cancelShop.addEventListener("click", cancelStallEdit);
   const add = app.querySelector("#add");
@@ -1111,6 +1120,8 @@ async function makePoster(kind, silent) {
 }
 
 async function onBanner(file) {
+  const input = document.querySelector("#banner-file");
+  if (input) input.value = "";
   if (!file || !state.me) return;
   captureShop();
   state.error = "";

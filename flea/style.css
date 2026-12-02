@@ -410,6 +410,11 @@ a.btn-ghost {
   font-size: 22px;
   font-weight: 800;
 }
+.banner-delete {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}
 .stall-save { margin-top: 10px; }
 .stall-save.actions > * { flex: 1 1 0; }
 .form-h { margin-top: 18px; }
