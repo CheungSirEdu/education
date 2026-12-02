@@ -25,6 +25,16 @@ const EXAMPLE_ITEM = {
 };
 
 // 前台最上面的廣告橫額。而家只有老師例子，之後先加入同學的貨。
+const SIDE_ADS = [
+  {
+    sellerId: TEACHER.id,
+    kicker: "例子",
+    title: "3D列印小蓮",
+    line: "老師示範檔",
+    photo: "assets/example-xiaolian.jpg?v=1",
+  },
+];
+
 const ADS = [
   {
     sellerId: TEACHER.id,
@@ -238,6 +248,22 @@ function adsHtml() {
     </section>`;
 }
 
+function sideAdsHtml() {
+  if (!SIDE_ADS.length) return "";
+  const cards = SIDE_ADS.map((ad) => `
+    <button class="side-ad" type="button" data-seller="${esc(ad.sellerId)}">
+      <span class="side-tag">廣告</span>
+      <span class="side-photo"><img alt="" src="${esc(ad.photo)}"></span>
+      <span class="side-copy">
+        <span class="side-kicker">${esc(ad.kicker)}</span>
+        <span class="side-title">${esc(ad.title)}</span>
+        <span class="side-line">${esc(ad.line)}</span>
+        <span class="side-cta">立即查看</span>
+      </span>
+    </button>`).join("");
+  return `<aside class="side-ads" aria-label="側邊廣告">${cards}</aside>`;
+}
+
 function sellersHtml() {
   const cards = state.sellers.map((seller) => `
     <button class="who" type="button" data-seller="${esc(seller.id)}">
@@ -259,7 +285,10 @@ function sellersHtml() {
             <span class="who-no">只供查看，不能投票</span>
           </span>
         </button>
-        <div class="who-grid">${cards}</div>
+        <div class="stall-row">
+          ${sideAdsHtml()}
+          <div class="who-grid">${cards}</div>
+        </div>
       </section>
     </main>`;
 }
