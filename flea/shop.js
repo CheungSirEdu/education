@@ -8,7 +8,7 @@ const TEACHER = {
   name: "張老師",
   shopName: "老師示範檔",
   intro: "先看橫額，再按「查看貨品」。",
-  banner: "assets/example-stall-banner.jpg",
+  banner: "assets/example-stall-banner.jpg?v=2",
   example: true,
 };
 const EXAMPLE_ITEM = {
@@ -19,8 +19,8 @@ const EXAMPLE_ITEM = {
   blurb: "全新校服小志，約高9厘米",
   detail: "小志穿志蓮校服，雙手叉腰，站在圓形底座上。這件用3D列印造成，約高9厘米。全新，可以擺在枱面。",
   condition: "全新",
-  photo: "assets/example-xiaozhi.jpg",
-  poster: "assets/example-xiaozhi-poster.jpg",
+  photo: "assets/example-xiaozhi.jpg?v=2",
+  poster: "assets/example-xiaozhi-poster.jpg?v=2",
   example: true,
 };
 

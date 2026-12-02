@@ -23,7 +23,7 @@ const TEACHER = {
   example: true,
   shopName: "老師示範檔",
   intro: "這是老師的例子。攤檔要有名稱、介紹和橫額。貨品要有相片和價錢。",
-  banner: "assets/example-stall-banner.jpg",
+  banner: "assets/example-stall-banner.jpg?v=2",
 };
 const EXAMPLE_ID = "example-xiaozhi";
 
@@ -36,9 +36,9 @@ function exampleItem() {
     blurb: "全新校服小志，約高9厘米",
     detail: "小志穿志蓮校服，雙手叉腰，站在圓形底座上。這件用3D列印造成，約高9厘米。全新，可以擺在枱面。課堂用積分換。",
     condition: "全新",
-    photo: "assets/example-xiaozhi.jpg",
+    photo: "assets/example-xiaozhi.jpg?v=2",
     pretty: "",
-    poster: "assets/example-xiaozhi-poster.jpg",
+    poster: "assets/example-xiaozhi-poster.jpg?v=2",
     posterKind: "made",
     example: true,
     updated: 1,
