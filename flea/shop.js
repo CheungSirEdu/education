@@ -31,7 +31,7 @@ const SIDE_ADS = [
     kicker: "例子",
     title: "3D列印小蓮",
     line: "老師示範檔",
-    photo: "assets/example-xiaolian.jpg?v=1",
+    photo: "assets/example-xiaolian.jpg?v=2",
   },
 ];
 
