@@ -29,6 +29,19 @@ body {
     radial-gradient(700px 380px at 110% 0%, rgba(184, 137, 61, 0.14), transparent 55%),
     var(--cream);
 }
+body.buyer {
+  --green: #a32030;
+  --green-deep: #7c1522;
+  --leaf: #d46a5c;
+  --ink: #2b1c1e;
+  --shadow: 0 18px 40px rgba(122, 21, 34, 0.08);
+  background:
+    radial-gradient(900px 420px at 10% -10%, rgba(163, 32, 48, 0.16), transparent 60%),
+    radial-gradient(700px 380px at 110% 0%, rgba(184, 90, 70, 0.12), transparent 55%),
+    var(--cream);
+}
+body.buyer .mark { filter: drop-shadow(0 8px 12px rgba(122, 21, 34, 0.16)); }
+body.buyer .note { background: #fbeceb; color: var(--green-deep); }
 body::before {
   content: "";
   position: fixed;
@@ -75,6 +88,7 @@ h1 {
   line-height: 1.15;
   letter-spacing: 0.02em;
 }
+h1 .keep { white-space: nowrap; }
 .lead {
   margin: 8px 0 0;
   color: var(--muted);
