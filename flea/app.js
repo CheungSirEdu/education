@@ -1126,7 +1126,7 @@ async function onBanner(file) {
     }
     if (url.length > 1800000) throw new Error("橫額太大，請再上載一次。");
     state.me.banner = url;
-    state.note = "橫額已放好。請按「儲存攤檔」。";
+    state.note = "橫額已放好。請按「儲存」。";
   } catch (err) {
     state.error = err && err.message && (err.message.indexOf("太大") >= 0 || err.message.indexOf("橫額") >= 0)
       ? err.message
