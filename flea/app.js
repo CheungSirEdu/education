@@ -388,12 +388,9 @@ function stallHtml() {
       <label>橫額</label>
       <p class="fine">請用人工智能製作一張海報，然後上載到此處。買家進入攤檔時會先看到這張橫額，再按入去才看到貨品。</p>
       ${me.banner ? `<img class="banner-preview" alt="橫額預覽" src="${esc(me.banner)}">` : `<p class="hint">尚未上載橫額</p>`}
-      <div class="photo-actions">
-        <label class="file cam">拍照<input id="banner-cam" type="file" accept="image/*" capture="environment"></label>
-        <label class="file">從相簿選擇<input id="banner-file" type="file" accept="image/*"></label>
-      </div>
-      <div class="actions">
-        <button class="btn" type="button" id="save-shop">儲存攤檔</button>
+      <label class="file banner-upload">上載橫額<input id="banner-file" type="file" accept="image/*"></label>
+      <div class="actions stall-save">
+        <button class="btn" type="button" id="save-shop">儲存</button>
         <button class="btn-ghost" type="button" id="cancel-shop">取消</button>
       </div>
       ${msg()}
@@ -629,7 +626,7 @@ function bind() {
     const input = app.querySelector("#" + id);
     if (input) input.addEventListener("change", () => onPhoto(input.files && input.files[0]));
   }
-  for (const id of ["banner-file", "banner-cam"]) {
+  for (const id of ["banner-file"]) {
     const input = app.querySelector("#" + id);
     if (input) input.addEventListener("change", () => onBanner(input.files && input.files[0]));
   }

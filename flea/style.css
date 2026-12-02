@@ -397,6 +397,21 @@ a.btn-ghost {
   margin-top: 12px;
 }
 .photo-actions .file { width: 100%; }
+.banner-upload {
+  display: flex;
+  width: 100%;
+  min-height: 72px;
+  margin-top: 14px;
+  padding: 18px 16px;
+  border: none;
+  border-radius: 16px;
+  background: var(--green);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 800;
+}
+.stall-save { margin-top: 10px; }
+.stall-save.actions > * { flex: 1 1 0; }
 .form-h { margin-top: 18px; }
 
 .note, .error {
