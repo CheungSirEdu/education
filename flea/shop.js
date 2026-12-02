@@ -130,6 +130,18 @@ function banner() {
   return "";
 }
 
+function mallHeader(lead) {
+  return `
+    <header class="top">
+      <img class="mark" src="assets/logo-mark.png" alt="佛教志蓮小學標誌">
+      <div>
+        <p class="eyebrow">佛教志蓮小學 · 第二學段</p>
+        <h1 class="mall-word">CLBPS<span>MALL</span></h1>
+        <p class="lead">${lead}</p>
+      </div>
+    </header>`;
+}
+
 function header(title, lead) {
   return `
     <header class="top">
@@ -189,7 +201,7 @@ function sellersHtml() {
     </button>`).join("");
   return `
     <main class="wrap">
-      ${header("14 個攤檔", "張老師的例子只供查看。同學的貨品才可以投票，不可修改。")}
+      ${mallHeader("張老師的例子只供查看。同學的貨品才可以投票，不可修改。")}
       ${walletHtml()}
       ${banner()}
       <section class="panel">

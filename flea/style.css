@@ -89,6 +89,19 @@ h1 {
   letter-spacing: 0.02em;
 }
 h1 .keep { white-space: nowrap; }
+body.buyer .mall-word {
+  font-family: "Nunito", "Arial Rounded MT Bold", "PingFang HK", sans-serif;
+  font-weight: 800;
+  font-size: clamp(32px, 6vw, 56px);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: #b4ce00;
+  white-space: nowrap;
+}
+body.buyer .mall-word span {
+  color: #2d7c43;
+  margin-left: 0.16em;
+}
 .lead {
   margin: 8px 0 0;
   color: var(--muted);
