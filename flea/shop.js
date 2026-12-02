@@ -258,9 +258,8 @@ function coverHtml() {
     <main class="wrap">
       ${walletHtml()}
       ${banner()}
-      <div class="crumb">
-        <button type="button" id="back-sellers">14 個攤檔</button>
-        <span class="crumb-now">${esc(title)}</span>
+      <div class="actions shop-nav">
+        <button class="btn-ghost" type="button" id="back-sellers">返回</button>
       </div>
       <section class="panel">
         <div class="stall-head">
@@ -291,9 +290,9 @@ function stallHtml() {
     <main class="wrap">
       ${walletHtml()}
       ${banner()}
-      <div class="crumb">
-        <button type="button" id="back-cover">返回橫額</button>
-        <span class="crumb-now">${esc(title)}</span>
+      <div class="actions shop-nav">
+        <button class="btn-ghost" type="button" id="back-sellers">返回</button>
+        <button class="btn-ghost" type="button" id="back-cover">返回橫額</button>
       </div>
       <section class="panel">
         <div class="stall-head">
