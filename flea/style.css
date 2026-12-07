@@ -740,6 +740,12 @@ a.btn-ghost {
   margin: -4px 0 12px;
 }
 .sheet-back .btn-ghost { flex: 0 0 auto; }
+.product-detail {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.product-detail h2 { margin-bottom: 8px; }
 .sheet.block, .panel + .sheet, .sheet + .panel, .sheet + .sheet { margin-top: 16px; }
 .product-top {
   display: grid;

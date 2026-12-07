@@ -539,11 +539,8 @@ function productHtml() {
             ${buyerActions}
           </div>
         </div>
+        ${editing ? "" : `<div class="product-detail"><h2>商品簡介</h2>${detailBlock}</div>`}
       </section>
-      ${editing ? "" : `<section class="sheet block">
-        <h2>商品簡介</h2>
-        ${detailBlock}
-      </section>`}
       ${editing ? "" : more}
     </main>`;
 }
