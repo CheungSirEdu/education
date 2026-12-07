@@ -213,6 +213,14 @@ function priceLabel(raw) {
   return text;
 }
 
+function readPrice(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  const number = Number(digits);
+  if (number > 30) return null;
+  return String(number);
+}
+
 function priceParts(raw) {
   const text = String(raw || "").trim();
   if (/^\d+(\.\d+)?$/.test(text)) return { num: text, unit: "積分" };
@@ -462,8 +470,8 @@ function productHtml() {
   const titleBlock = editing ? `
     <label for="title">物品名稱</label>
     <input id="title" type="text" maxlength="24" enterkeyhint="done" autocomplete="off" placeholder="例如 故事書" value="${esc(record.title)}">
-    <label for="price">價錢 <span class="hint">用積分</span></label>
-    <input id="price" type="text" inputmode="numeric" maxlength="12" enterkeyhint="done" autocomplete="off" placeholder="例如 15" value="${esc(record.price)}">
+    <label for="price">價錢 <span class="hint">最多 30 積分</span></label>
+    <input id="price" type="text" inputmode="numeric" maxlength="2" enterkeyhint="done" autocomplete="off" placeholder="例如 15" value="${esc(record.price)}">
     <label for="blurb">一句介紹</label>
     <input id="blurb" type="text" maxlength="40" enterkeyhint="done" autocomplete="off" placeholder="例如 九成新，頁面齊全" value="${esc(record.blurb)}">
     <label for="condition">狀況</label>
@@ -615,10 +623,20 @@ function bind() {
   if (shopName) shopName.addEventListener("input", () => { state.me.shopName = shopName.value; });
   if (shopIntro) shopIntro.addEventListener("input", () => { state.me.intro = shopIntro.value; });
 
-  for (const id of ["title", "price", "blurb", "detail", "condition"]) {
+  for (const id of ["title", "blurb", "detail", "condition"]) {
     const el = app.querySelector("#" + id);
     if (el) el.addEventListener("input", () => { state.draft[id] = el.value; });
   }
+  const price = app.querySelector("#price");
+  if (price) price.addEventListener("input", () => {
+    const next = readPrice(price.value);
+    if (next === null) {
+      price.value = state.draft.price;
+      return;
+    }
+    price.value = next;
+    state.draft.price = next;
+  });
   const photo = app.querySelector("#photo");
   if (photo) photo.addEventListener("change", () => onPhoto(photo.files && photo.files[0]));
   const deletePhoto = app.querySelector("#delete-photo");
@@ -657,9 +675,15 @@ function bind() {
 }
 
 function captureDraft() {
-  for (const id of ["title", "price", "blurb", "detail", "condition"]) {
+  for (const id of ["title", "blurb", "detail", "condition"]) {
     const el = document.querySelector("#" + id);
     if (el) state.draft[id] = el.value;
+  }
+  const price = document.querySelector("#price");
+  if (price) {
+    const next = readPrice(price.value);
+    if (next === null) price.value = state.draft.price;
+    else state.draft.price = next;
   }
 }
 
@@ -1146,13 +1170,19 @@ async function onBanner(file) {
 
 async function saveItem() {
   state.error = "";
+  const price = readPrice(state.draft.price);
+  if (price === null) {
+    state.error = "價錢最多是 30 積分。";
+    render();
+    return;
+  }
   try {
     const existing = state.items.find((row) => row.id === state.productId);
     const item = {
       id: existing ? existing.id : uid(),
       studentId: state.me.id,
       title: state.draft.title.trim(),
-      price: String(state.draft.price).trim(),
+      price,
       blurb: state.draft.blurb.trim(),
       detail: state.draft.detail.trim(),
       condition: state.draft.condition,
