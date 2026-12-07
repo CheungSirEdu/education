@@ -512,7 +512,8 @@ a.btn-ghost {
   font-size: 22px;
   font-weight: 800;
 }
-.banner-delete {
+.banner-delete,
+.photo-delete {
   display: block;
   width: 100%;
   margin-top: 12px;

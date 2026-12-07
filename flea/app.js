@@ -458,7 +458,8 @@ function productHtml() {
       <label class="file cam">拍照<input id="photo-cam" type="file" accept="image/*" capture="environment"></label>
       <label class="file">從相簿選擇<input id="photo" type="file" accept="image/*"></label>
     </div>
-    <p class="fine">「拍照」開啟相機，「從相簿選擇」使用已有相片。</p>` : "";
+    <p class="fine">「拍照」開啟相機，「從相簿選擇」使用已有相片。</p>
+    ${shots.length ? `<button class="btn-danger photo-delete" type="button" id="delete-photo">刪除相片</button>` : ""}` : "";
   const titleBlock = editing ? `
     <label for="title">物品名稱</label>
     <input id="title" type="text" maxlength="24" enterkeyhint="done" autocomplete="off" placeholder="例如 故事書" value="${esc(record.title)}">
@@ -635,6 +636,18 @@ function bind() {
     const input = app.querySelector("#" + id);
     if (input) input.addEventListener("change", () => onPhoto(input.files && input.files[0]));
   }
+  const deletePhoto = app.querySelector("#delete-photo");
+  if (deletePhoto) deletePhoto.addEventListener("click", () => {
+    captureDraft();
+    state.draft.photo = "";
+    state.draft.pretty = "";
+    state.draft.poster = "";
+    state.draft.posterKind = "";
+    state.shot = 0;
+    state.error = "";
+    state.note = "相片已刪除。請再上載，然後按「儲存」。";
+    render();
+  });
   for (const id of ["banner-file"]) {
     const input = app.querySelector("#" + id);
     if (input) input.addEventListener("change", () => onBanner(input.files && input.files[0]));
