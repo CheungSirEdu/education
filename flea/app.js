@@ -455,10 +455,9 @@ function productHtml() {
     : `<div class="stage empty-stage"><span class="hint">尚未有相片</span></div>`;
   const tools = editing ? `
     <div class="photo-actions">
-      <label class="file cam">拍照<input id="photo-cam" type="file" accept="image/*" capture="environment"></label>
       <label class="file">從相簿選擇<input id="photo" type="file" accept="image/*"></label>
     </div>
-    <p class="fine">「拍照」開啟相機，「從相簿選擇」使用已有相片。</p>
+    <p class="fine">請從相簿選擇已有相片。</p>
     ${shots.length ? `<button class="btn-danger photo-delete" type="button" id="delete-photo">刪除相片</button>` : ""}` : "";
   const titleBlock = editing ? `
     <label for="title">物品名稱</label>
@@ -632,10 +631,8 @@ function bind() {
     const el = app.querySelector("#" + id);
     if (el) el.addEventListener("input", () => { state.draft[id] = el.value; });
   }
-  for (const id of ["photo", "photo-cam"]) {
-    const input = app.querySelector("#" + id);
-    if (input) input.addEventListener("change", () => onPhoto(input.files && input.files[0]));
-  }
+  const photo = app.querySelector("#photo");
+  if (photo) photo.addEventListener("change", () => onPhoto(photo.files && photo.files[0]));
   const deletePhoto = app.querySelector("#delete-photo");
   if (deletePhoto) deletePhoto.addEventListener("click", () => {
     captureDraft();
@@ -908,9 +905,9 @@ function photoReadError(file) {
   const kind = ((file && file.type) || "").toLowerCase();
   const name = ((file && file.name) || "").toLowerCase();
   if (kind.includes("heic") || kind.includes("heif") || name.endsWith(".heic") || name.endsWith(".heif")) {
-    return "這張是 HEIC。請直接拍照，或在相簿轉成 JPEG 再上載。";
+    return "這張是 HEIC。請在相簿轉成 JPEG 再上載。";
   }
-  return "這張相片無法讀取。請再拍一張，或從相簿選擇 JPEG。";
+  return "這張相片無法讀取。請從相簿再選擇一張 JPEG。";
 }
 
 async function fileToDataUrl(file, edge, quality) {

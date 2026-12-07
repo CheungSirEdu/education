@@ -477,11 +477,6 @@ a.btn-ghost {
   line-height: 1.25;
   touch-action: manipulation;
 }
-.file.cam {
-  background: var(--green);
-  color: #fff;
-  border-style: solid;
-}
 .file input {
   position: absolute;
   inset: 0;
@@ -494,7 +489,7 @@ a.btn-ghost {
 }
 .photo-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
   margin-top: 12px;
 }
@@ -826,7 +821,6 @@ a.btn-ghost {
   .product-top { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 12px; }
   .stage { aspect-ratio: auto; height: 68vh; }
   .stage img { width: 100%; height: 100%; object-fit: contain; }
-  .photo-actions { grid-template-columns: 1fr 1fr; }
   .sheet { padding: 12px; }
 }
 @media (max-width: 860px) {
