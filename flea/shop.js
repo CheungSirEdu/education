@@ -618,7 +618,6 @@ async function chooseVoter(id) {
   state.no = voter.no;
   state.error = "";
   state.note = "";
-  localStorage.setItem(VOTER_KEY, id);
   state.view = "sellers";
   await refreshMarket();
 }
@@ -715,13 +714,11 @@ async function main() {
   } catch (err) {
     state.error = "未能載入班別。請重新開啟。";
   }
-  const saved = localStorage.getItem(VOTER_KEY);
-  const voter = state.students.find((row) => row.id === saved);
-  if (voter) {
-    state.voter = voter;
-    state.view = "sellers";
-    await refreshMarket(true);
-  }
+  localStorage.removeItem(VOTER_KEY);
+  state.voter = null;
+  state.klass = "";
+  state.no = "";
+  state.view = "gate";
   render();
   timer = setInterval(() => {
     if ((state.view === "sellers" || state.view === "stall" || state.view === "cover") && state.voter && !state.busy) {
