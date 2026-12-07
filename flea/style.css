@@ -734,6 +734,12 @@ a.btn-ghost {
   border-radius: 16px;
   padding: 18px;
 }
+.sheet-back {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 12px;
+}
+.sheet-back .btn-ghost { flex: 0 0 auto; }
 .sheet.block, .panel + .sheet, .sheet + .panel, .sheet + .sheet { margin-top: 16px; }
 .product-top {
   display: grid;

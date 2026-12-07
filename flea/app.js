@@ -506,7 +506,6 @@ function productHtml() {
     </div>` : `
     <div class="actions">
       <button class="btn" type="button" id="edit-product">編輯這件貨品</button>
-      <button class="btn-ghost" type="button" id="back-stall">返回攤檔</button>
     </div>`;
   const others = !editing
     ? state.items.filter((row) => row.id !== state.productId)
@@ -526,6 +525,7 @@ function productHtml() {
         <span class="crumb-now">${esc(record.title || (editing ? "新的一件貨品" : "貨品"))}</span>
       </nav>
       <section class="sheet">
+        ${editing ? "" : `<div class="sheet-back"><button class="btn-ghost" type="button" id="back-stall">返回攤檔</button></div>`}
         <div class="product-top">
           <div class="gallery">
             ${stage}
@@ -543,15 +543,6 @@ function productHtml() {
       ${editing ? "" : `<section class="sheet block">
         <h2>商品簡介</h2>
         ${detailBlock}
-      </section>`}
-      ${editing ? "" : `<section class="sheet block about-shop">
-        <h2>關於這個攤檔</h2>
-        <p class="shop-line"><strong>${esc(shopTitle(me))}</strong></p>
-        <p class="sold">${esc(sellerLine(me))}</p>
-        ${me.intro ? `<p class="prose">${esc(me.intro)}</p>` : ""}
-        <div class="actions">
-          <button class="btn-ghost" type="button" id="enter-stall">進入攤檔</button>
-        </div>
       </section>`}
       ${editing ? "" : more}
     </main>`;
@@ -660,7 +651,7 @@ function bind() {
   if (cancelEdit) cancelEdit.addEventListener("click", cancelProductEdit);
   const editProduct = app.querySelector("#edit-product");
   if (editProduct) editProduct.addEventListener("click", () => startEditProduct(state.productId));
-  for (const id of ["back-stall", "crumb-stall", "enter-stall"]) {
+  for (const id of ["back-stall", "crumb-stall"]) {
     const button = app.querySelector("#" + id);
     if (button) button.addEventListener("click", backToStall);
   }
