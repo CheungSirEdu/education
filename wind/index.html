@@ -225,6 +225,7 @@ const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let w = 800, h = 480, dpr = 1;
 let simT = 2.2;
+let blowT = -1;
 let shown = "light";
 let mode = "look";
 let quizAnswer = null;
@@ -255,6 +256,15 @@ const leaves = Array.from({ length: 14 }, (_, i) => ({
   s: 0.7 + (i % 4) * 0.15,
   spin: i
 }));
+const trash = [
+  { kind: "bag", u: -0.05, y: 0.22, s: 1, spin: 0.2 },
+  { kind: "bottle", u: 0.18, y: 0.55, s: 0.95, spin: 1.1 },
+  { kind: "paper", u: 0.4, y: 0.12, s: 1.05, spin: 2.1 },
+  { kind: "can", u: 0.62, y: 0.7, s: 0.9, spin: 0.6 },
+  { kind: "bag", u: 0.84, y: 0.38, s: 0.85, spin: 1.7 },
+  { kind: "paper", u: 0.28, y: 0.82, s: 0.8, spin: 2.8 },
+  { kind: "bottle", u: 1.02, y: 0.3, s: 0.9, spin: 0.4 }
+];
 
 function cloneLevel(g) {
   return {
@@ -278,6 +288,15 @@ function snapView() {
   cur.flag = g.flag;
   cur.sky0 = g.sky0.slice(); cur.sky1 = g.sky1.slice();
   cur.sea0 = g.sea0.slice(); cur.sea1 = g.sea1.slice(); cur.sea2 = g.sea2.slice();
+  blowT = shown === "storm" ? 0 : -1;
+}
+function stormBlow() {
+  if (shown !== "storm" || blowT < 0) return { tug: 0, released: false, fly: 0, carry: 0 };
+  const tug = Math.max(0, Math.min(1, (blowT - 0.35) / 0.4));
+  const released = blowT > 0.8;
+  const fly = released ? Math.max(0, Math.min(1, (blowT - 0.8) / 1.05)) : 0;
+  const carry = Math.max(0, Math.min(1, (blowT - 2.05) / 3.6));
+  return { tug: released ? 1 : tug, released, fly, carry };
 }
 function easeView(dt) {
   const g = LEVEL[shown];
@@ -581,8 +600,46 @@ function drawPalm(x, ground) {
     ctx.stroke();
   }
 }
+function drawCanopy(tipX, tipY, flip) {
+  const dir = mix(1, -1, flip);
+  const span = mix(52, 48, flip);
+  const depth = mix(24, 32, flip);
+  ctx.fillStyle = flip > 0.55 ? "#f0b90a" : "#ffe14a";
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.quadraticCurveTo(tipX - span * 0.55, tipY + dir * 8, tipX - span, tipY + dir * depth);
+  ctx.quadraticCurveTo(tipX, tipY + dir * (depth + 12), tipX + span * 0.92, tipY + dir * depth * 0.8);
+  ctx.quadraticCurveTo(tipX + span * 0.48, tipY + dir * 7, tipX, tipY);
+  ctx.fill();
+  ctx.fillStyle = flip > 0.55 ? "#ffe56a" : "#fff6c4";
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.quadraticCurveTo(tipX - span * 0.2, tipY + dir * 5, tipX - span * 0.36, tipY + dir * depth * 0.72);
+  ctx.quadraticCurveTo(tipX, tipY + dir * (depth * 0.5 + 6), tipX + span * 0.32, tipY + dir * depth * 0.58);
+  ctx.quadraticCurveTo(tipX + span * 0.16, tipY + dir * 4, tipX, tipY);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(150, 90, 10, .5)";
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(tipX - span, tipY + dir * depth);
+  ctx.quadraticCurveTo(tipX, tipY + dir * (depth + 12), tipX + span * 0.92, tipY + dir * depth * 0.8);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(170, 110, 20, .4)";
+  [-0.66, -0.32, 0.3, 0.62].forEach((u) => {
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX + span * u, tipY + dir * depth * 0.92);
+    ctx.stroke();
+  });
+  ctx.fillStyle = "#fff8e4";
+  ctx.beginPath();
+  ctx.arc(tipX, tipY - dir * 2.2, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+}
 function drawGirl(x, ground) {
   const sc = Math.min(1, h / 390, w / 440);
+  const blow = stormBlow();
+  const slide = blow.carry * blow.carry;
   const gust = cur.wind;
   const k = Math.max(0, Math.min(1, (gust - 0.16) / 2.35));
   const flip = Math.max(0, Math.min(1, (gust - 0.85) / 0.75));
@@ -591,11 +648,11 @@ function drawGirl(x, ground) {
   const strain = Math.max(0, Math.min(1, (gust - 0.8) / 1.35));
 
   ctx.save();
-  ctx.translate(x, ground);
+  ctx.translate(x + slide * Math.max(w * 0.7, 260), ground - slide * 90 * sc);
   ctx.scale(sc, sc);
-  ctx.rotate(k * 0.2 + sway * 0.012);
+  ctx.rotate(k * 0.2 + sway * 0.012 + slide * 1.15);
 
-  ctx.fillStyle = "rgba(80, 55, 20, .18)";
+  ctx.fillStyle = "rgba(80, 55, 20, " + (0.18 * (1 - slide)) + ")";
   ctx.beginPath();
   ctx.ellipse(4 + k * 8, 1, 16 + k * 4, 4, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -708,77 +765,128 @@ function drawGirl(x, ground) {
 
   const handX = mix(15, 1, flip);
   const handY = mix(-57, -70, flip) + sway * 0.6;
-  ctx.strokeStyle = "#ef3b3b";
-  ctx.lineWidth = 5.4;
   ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(3, -60);
-  ctx.quadraticCurveTo(12, -57, handX, handY);
-  ctx.stroke();
-  ctx.strokeStyle = "#ffd7ba";
-  ctx.lineWidth = 3.6;
-  ctx.beginPath();
-  ctx.moveTo(mix(8, 4, flip), mix(-58, -64, flip));
-  ctx.lineTo(handX, handY);
-  ctx.stroke();
-  if (flip > 0.4) {
-    ctx.lineWidth = 3.4;
+  if (blow.released) {
+    ctx.strokeStyle = "#ffd7ba";
+    ctx.lineWidth = 3.6;
     ctx.beginPath();
-    ctx.moveTo(-1, -50);
-    ctx.lineTo(handX - 1, handY + 9);
+    ctx.moveTo(4, -60);
+    ctx.quadraticCurveTo(18, -82, 26, -96);
     ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -50);
+    ctx.quadraticCurveTo(12, -66, 18, -80);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = "#ef3b3b";
+    ctx.lineWidth = 5.4;
+    ctx.beginPath();
+    ctx.moveTo(3, -60);
+    ctx.quadraticCurveTo(12, -57, handX, handY);
+    ctx.stroke();
+    ctx.strokeStyle = "#ffd7ba";
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(mix(8, 4, flip), mix(-58, -64, flip));
+    ctx.lineTo(handX, handY);
+    ctx.stroke();
+    if (flip > 0.4) {
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(-1, -50);
+      ctx.lineTo(handX - 1, handY + 9);
+      ctx.stroke();
+    }
+    const tipX = mix(handX - 1, handX - 48, flip) + blow.tug * 62;
+    const tipY = mix(-134, handY - 40, flip) - blow.tug * 18;
+    ctx.strokeStyle = "#f4efe2";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.fillStyle = "#e2c56a";
+    ctx.beginPath();
+    ctx.arc(handX, handY + 1.5, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    drawCanopy(tipX, tipY, flip);
   }
 
-  const tipX = mix(handX - 1, handX - 48, flip);
-  const tipY = mix(-134, handY - 40, flip);
+  ctx.restore();
+  ctx.restore();
+}
+function drawFlyingUmbrella(gx, ground) {
+  const blow = stormBlow();
+  if (!blow.released || blow.fly >= 1) return;
+  const sc = Math.min(1, h / 390, w / 440);
+  const fly = blow.fly;
+  const ease = fly * fly * (3 - 2 * fly);
+  const startX = gx + 6 * sc;
+  const startY = ground - 100 * sc;
+  ctx.save();
+  ctx.translate(startX + ease * (w + 170 - startX), startY - Math.sin(fly * Math.PI) * (34 + h * 0.05));
+  ctx.rotate(-0.7 + fly * 6.2);
+  ctx.scale(sc, sc);
+  drawCanopy(0, 0, 1);
   ctx.strokeStyle = "#f4efe2";
   ctx.lineWidth = 3.2;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(handX, handY);
-  ctx.lineTo(tipX, tipY);
+  ctx.moveTo(0, 0);
+  ctx.lineTo(16, 28);
   ctx.stroke();
-  ctx.fillStyle = "#e2c56a";
-  ctx.beginPath();
-  ctx.arc(handX, handY + 1.5, 2.4, 0, Math.PI * 2);
-  ctx.fill();
-
-  const dir = mix(1, -1, flip);
-  const span = mix(52, 48, flip);
-  const depth = mix(24, 32, flip);
-  ctx.fillStyle = flip > 0.55 ? "#f0b90a" : "#ffe14a";
-  ctx.beginPath();
-  ctx.moveTo(tipX, tipY);
-  ctx.quadraticCurveTo(tipX - span * 0.55, tipY + dir * 8, tipX - span, tipY + dir * depth);
-  ctx.quadraticCurveTo(tipX, tipY + dir * (depth + 12), tipX + span * 0.92, tipY + dir * depth * 0.8);
-  ctx.quadraticCurveTo(tipX + span * 0.48, tipY + dir * 7, tipX, tipY);
-  ctx.fill();
-  ctx.fillStyle = flip > 0.55 ? "#ffe56a" : "#fff6c4";
-  ctx.beginPath();
-  ctx.moveTo(tipX, tipY);
-  ctx.quadraticCurveTo(tipX - span * 0.2, tipY + dir * 5, tipX - span * 0.36, tipY + dir * depth * 0.72);
-  ctx.quadraticCurveTo(tipX, tipY + dir * (depth * 0.5 + 6), tipX + span * 0.32, tipY + dir * depth * 0.58);
-  ctx.quadraticCurveTo(tipX + span * 0.16, tipY + dir * 4, tipX, tipY);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(150, 90, 10, .5)";
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.moveTo(tipX - span, tipY + dir * depth);
-  ctx.quadraticCurveTo(tipX, tipY + dir * (depth + 12), tipX + span * 0.92, tipY + dir * depth * 0.8);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(170, 110, 20, .4)";
-  [-0.66, -0.32, 0.3, 0.62].forEach((u) => {
-    ctx.beginPath();
-    ctx.moveTo(tipX, tipY);
-    ctx.lineTo(tipX + span * u, tipY + dir * depth * 0.92);
-    ctx.stroke();
-  });
-  ctx.fillStyle = "#fff8e4";
-  ctx.beginPath();
-  ctx.arc(tipX, tipY - dir * 2.2, 2.6, 0, Math.PI * 2);
-  ctx.fill();
-
   ctx.restore();
+}
+function drawTrashItem(item, shore) {
+  const stormy = shown === "storm";
+  const x = item.u * (w + 90) - 50;
+  const y = shore - h * (0.05 + item.y * (stormy ? 0.36 : 0.16)) + Math.sin(simT * (stormy ? 4 : 2.4) + item.spin) * (stormy ? 10 : 5);
+  const sc = item.s * Math.min(1.05, Math.max(0.72, w / 560));
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(simT * (stormy ? 2.1 : 1.05) + item.spin);
+  ctx.scale(sc, sc);
+  if (item.kind === "bag") {
+    ctx.fillStyle = "rgba(186, 230, 253, .94)";
+    ctx.beginPath();
+    ctx.moveTo(-11, 3);
+    ctx.quadraticCurveTo(-16, -10, -3, -13);
+    ctx.quadraticCurveTo(6, -16, 12, -6);
+    ctx.quadraticCurveTo(15, 4, 5, 9);
+    ctx.quadraticCurveTo(-2, 5, -11, 3);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.75)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  } else if (item.kind === "bottle") {
+    ctx.fillStyle = "rgba(125, 211, 252, .9)";
+    ctx.fillRect(-3.5, -11, 7, 18);
+    ctx.fillRect(-2, -16, 4, 5);
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    ctx.fillRect(-2, -8, 2, 10);
+  } else if (item.kind === "paper") {
+    ctx.fillStyle = "#f7f3e8";
+    ctx.beginPath();
+    ctx.moveTo(-9, -6);
+    ctx.lineTo(10, -5);
+    ctx.lineTo(8, 7);
+    ctx.lineTo(-10, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(120, 100, 70, .4)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-6, -1);
+    ctx.lineTo(6, 0);
+    ctx.moveTo(-5, 3);
+    ctx.lineTo(5, 3);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = "#d4d4d8";
+    ctx.fillRect(-5, -9, 10, 16);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(-5, -3, 10, 4);
+  }
   ctx.restore();
 }
 
@@ -861,14 +969,16 @@ function draw() {
 
   if (w > 280 && h > 150) {
     const gx = w < 640 ? w * 0.58 : w * 0.52;
-    drawGirl(gx, shore + Math.min(h * 0.085, 34));
+    const feet = shore + Math.min(h * 0.085, 34);
+    drawGirl(gx, feet);
+    drawFlyingUmbrella(gx, feet);
     drawPalm(Math.min(w * 0.84, w - 36), shore + h * 0.07);
   }
   drawFlag(shore + Math.min(28, h * 0.06));
 
-  gulls.forEach(drawGull);
+  if (shown !== "strong" && shown !== "storm") gulls.forEach(drawGull);
 
-  if (cur.wind > 0.45) {
+  if (shown === "mild") {
     leaves.forEach((leaf, i) => {
       if (cur.wind < 1 && i > 6) return;
       const x = ((leaf.u + simT * (0.03 + cur.wind * 0.06)) % 1) * w;
@@ -883,6 +993,7 @@ function draw() {
       ctx.restore();
     });
   }
+  if (shown === "strong" || shown === "storm") trash.forEach((item) => drawTrashItem(item, shore));
 
   if (cur.rain > 0.03) {
     ctx.strokeStyle = "rgba(230, 240, 245, " + (0.35 + cur.rain * 0.4) + ")";
@@ -915,7 +1026,15 @@ function draw() {
 function tick(dt) {
   const speed = motionQuery.matches ? 0.35 : 1;
   simT += dt * speed;
+  if (blowT >= 0) blowT += dt * speed;
   easeView(dt);
+  if (shown === "strong" || shown === "storm") {
+    const v = (shown === "storm" ? 0.28 : 0.13) * speed;
+    trash.forEach((item) => {
+      item.u += dt * v;
+      if (item.u > 1.22) item.u = -0.2;
+    });
+  }
   const drift = dt * (0.008 + cur.wind * 0.02) * speed;
   clouds.forEach((c) => { c.u += drift * c.k * 3; });
   gulls.forEach((g) => { g.u += dt * (0.025 + cur.wind * 0.05) * speed; });
