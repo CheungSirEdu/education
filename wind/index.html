@@ -352,6 +352,7 @@ function newQuestion() {
 function choose(key) {
   if (mode === "look") {
     shown = key;
+    snapView();
     setPressed(key);
     showLook();
     return;
