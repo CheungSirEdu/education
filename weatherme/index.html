@@ -41,14 +41,71 @@
     background: #e7f4fb;
     padding-bottom: 4px;
   }
-  .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  header h1 { font-size: clamp(24px, 3vw, 32px); line-height: 1.15; margin: 0; }
-  #fullBtn {
+  .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  header h1 { font-size: clamp(24px, 3vw, 32px); line-height: 1.15; margin: 0; min-width: 0; }
+  .head-actions { display: flex; align-items: flex-start; gap: 8px; margin-left: auto; flex: 0 0 auto; }
+  #assessBtn, #fullBtn {
     flex: 0 0 auto;
     min-height: 48px;
     min-width: 48px;
     margin-top: 2px;
-    padding: 8px 14px;
+    padding: 8px 12px;
+    border: 2px solid var(--sea);
+    border-radius: 16px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  #assessBtn { background: #fff; color: var(--sea); }
+  #assessBtn[aria-pressed="true"] { background: var(--sea); color: #fff; }
+  #fullBtn { background: var(--sea); color: #fff; }
+  #fullBtn[aria-pressed="true"] { background: #fff; color: var(--sea); }
+  .ask { display: flex; flex-direction: column; gap: 6px; }
+  .ask input {
+    width: 100%;
+    min-height: 48px;
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    padding: 8px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--ink);
+    background: #fff;
+  }
+  .ask input:focus-visible { outline: 3px solid #0f3d66; outline-offset: 2px; }
+  .ask-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ask-actions button {
+    min-height: 48px;
+    border: 2px solid var(--line);
+    background: #fff;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 6px 4px;
+  }
+  .ask-actions button[aria-pressed="true"] { background: var(--sea); color: #fff; border-color: var(--sea); }
+  html.assess .sky-layout { grid-template-columns: 148px minmax(0, 1fr) 148px; }
+  .tip-back {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(28, 49, 68, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .tip-card {
+    width: min(100%, 360px);
+    background: #fff;
+    border-radius: 20px;
+    padding: 20px 16px 14px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(28, 49, 68, .22);
+  }
+  .tip-card p { margin: 0 0 14px; font-size: 22px; font-weight: 700; line-height: 1.4; }
+  .tip-card button {
+    width: 100%;
+    min-height: 48px;
     border: 2px solid var(--sea);
     background: var(--sea);
     color: #fff;
@@ -56,7 +113,6 @@
     font-size: 18px;
     font-weight: 700;
   }
-  #fullBtn[aria-pressed="true"] { background: #fff; color: var(--sea); }
   html.fill-screen, html.fill-screen body { height: 100%; overflow: hidden; background: #e7f4fb; }
   html.fill-screen .app {
     position: fixed;
@@ -221,6 +277,7 @@
   .lab-card.raining .stream { animation: dash .55s linear infinite; }
   @media (max-width: 900px) {
     .sky-layout { grid-template-columns: 112px minmax(0, 1fr) 112px; }
+    html.assess .sky-layout { grid-template-columns: 128px minmax(0, 1fr) 128px; }
     .side .choices button {
       flex-direction: column;
       justify-content: center;
@@ -233,6 +290,9 @@
   }
   @media (max-width: 640px) {
     .sky-layout { grid-template-columns: 88px minmax(0, 1fr) 88px; gap: 6px; }
+    html.assess .sky-layout { grid-template-columns: 1fr 1fr; }
+    html.assess .stage-col { grid-column: 1 / -1; order: -1; }
+    #assessBtn, #fullBtn { font-size: 16px; padding: 8px 10px; }
     .side h2 { font-size: 14px; }
     .side .choices button {
       flex-direction: column;
@@ -261,7 +321,10 @@
   <header>
     <div class="head-row">
       <h1>第五課　天氣與我</h1>
-      <button type="button" id="fullBtn" aria-pressed="false">全螢幕</button>
+      <div class="head-actions">
+        <button type="button" id="assessBtn" aria-pressed="false">評估模式</button>
+        <button type="button" id="fullBtn" aria-pressed="false">全螢幕</button>
+      </div>
     </div>
     <p class="sub">二年級科學。上面是天空，下面是城市。先看天氣，再看長期沒有雨，然後設計雨水收集器。</p>
   </header>
@@ -275,6 +338,13 @@
     <div class="side side-sky">
       <h2>天色和雲量</h2>
       <div class="choices" id="skyChoices"></div>
+      <div class="ask" id="skyAsk" hidden>
+        <input id="skyInput" type="text" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="輸入天色和雲量" placeholder="輸入詞語">
+        <div class="ask-actions">
+          <button type="button" id="skyMic" aria-pressed="false">語音</button>
+          <button type="button" id="skyGo">確定</button>
+        </div>
+      </div>
     </div>
     <div class="stage-col">
     <div class="stage">
@@ -367,6 +437,13 @@
     <div class="side side-rain">
       <h2>降雨</h2>
       <div class="choices" id="rainChoices"></div>
+      <div class="ask" id="rainAsk" hidden>
+        <input id="rainInput" type="text" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="輸入降雨" placeholder="輸入詞語">
+        <div class="ask-actions">
+          <button type="button" id="rainMic" aria-pressed="false">語音</button>
+          <button type="button" id="rainGo">確定</button>
+        </div>
+      </div>
     </div>
     <h2 class="span-all">香港不同地區</h2>
     <div class="places span-all" id="places"></div>
@@ -525,6 +602,12 @@
       </div>
     </div>
   </section>
+</div>
+<div class="tip-back" id="wordTip" hidden role="alertdialog" aria-modal="true" aria-labelledby="wordTipText">
+  <div class="tip-card">
+    <p id="wordTipText">請你用書內提供的應用詞。</p>
+    <button type="button" id="wordTipOk">知道了</button>
+  </div>
 </div>
 <script>
 const SKIES = [
@@ -1043,6 +1126,7 @@ function showPage(next) {
   $("#pageDry").hidden = next !== "dry";
   $("#navSky").setAttribute("aria-pressed", next === "sky" ? "true" : "false");
   $("#navDry").setAttribute("aria-pressed", next === "dry" ? "true" : "false");
+  if (next !== "sky") stopListen();
   if (next === "sky") armMove();
   else stopMove();
 }
@@ -1442,8 +1526,169 @@ $("#widthSeg").addEventListener("click", (e) => {
 $("#rainBtn").addEventListener("click", startRain);
 $("#waterBtn").addEventListener("click", waterPlant);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopMove();
-  else if (page === "sky") armMove();
+  if (document.hidden) {
+    stopMove();
+    stopListen();
+  } else if (page === "sky") armMove();
+});
+
+const TERM_ALIAS = {
+  "無雨": "沒有雨",
+  "晴天": "陽光充沛",
+  "陰天": "天陰",
+  "小雲": "少雲"
+};
+
+function normalizeTerm(raw) {
+  return String(raw || "")
+    .replace(/[\s\u3000]/g, "")
+    .replace(/[，。、「」"'“”‘’,.!！?？:：;；~～…·]/g, "")
+    .replace(/没有/g, "沒有")
+    .replace(/阳/g, "陽")
+    .replace(/阴/g, "陰")
+    .replace(/云/g, "雲")
+    .replace(/骤/g, "驟");
+}
+
+function coreTerm(raw) {
+  let text = normalizeTerm(raw);
+  text = text.replace(/^(今天|而家|現在|正在|就是|是|有)+/, "");
+  text = text.replace(/(了|呀|啊|呢|嗎|哦|喔|吧)+$/, "");
+  return TERM_ALIAS[text] || text;
+}
+
+function matchTerm(raw, items) {
+  const text = coreTerm(raw);
+  if (!text) return null;
+  return items.find(item => item.name === text) || null;
+}
+
+let tipFrom = "";
+function showWordTip(text, from) {
+  tipFrom = from || "";
+  $("#wordTipText").textContent = text;
+  $("#wordTip").hidden = false;
+  $("#wordTipOk").focus();
+}
+function hideWordTip() {
+  const wasOpen = !$("#wordTip").hidden;
+  $("#wordTip").hidden = true;
+  if (!wasOpen) return;
+  const back = tipFrom ? document.getElementById(tipFrom) : null;
+  tipFrom = "";
+  if (back) back.focus();
+}
+
+function submitAsk(kind) {
+  const input = $(kind === "sky" ? "#skyInput" : "#rainInput");
+  const items = kind === "sky" ? SKIES : RAINS;
+  const hit = matchTerm(input.value, items);
+  if (!hit) {
+    showWordTip("請你用書內提供的應用詞。", input.id);
+    return;
+  }
+  hideWordTip();
+  if (kind === "sky") selectSky(hit.id);
+  else selectRain(hit.id);
+}
+
+let listen = null;
+function syncMics() {
+  ["sky", "rain"].forEach(kind => {
+    const btn = $("#" + kind + "Mic");
+    const on = !!(listen && listen.kind === kind);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = on ? "聆聽中" : "語音";
+  });
+}
+function stopListen() {
+  if (!listen) return;
+  const rec = listen.rec;
+  listen = null;
+  try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.stop(); } catch (err) {}
+  syncMics();
+}
+function startListen(kind) {
+  if (listen && listen.kind === kind) {
+    stopListen();
+    return;
+  }
+  stopListen();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const input = $(kind === "sky" ? "#skyInput" : "#rainInput");
+  if (!SR) {
+    showWordTip("這部裝置未能使用語音，請用文字輸入。", input.id);
+    return;
+  }
+  const rec = new SR();
+  rec.lang = "zh-HK";
+  rec.interimResults = false;
+  rec.continuous = false;
+  listen = { kind, rec, got: "" };
+  syncMics();
+  rec.onresult = (event) => {
+    if (!listen || listen.rec !== rec) return;
+    listen.got = (event.results[0] && event.results[0][0].transcript) || "";
+  };
+  rec.onerror = (event) => {
+    if (!listen || listen.rec !== rec) return;
+    const code = event.error;
+    if (code === "aborted" || code === "no-speech") return;
+    listen.got = "";
+    if (code === "not-allowed" || code === "service-not-allowed") {
+      showWordTip("尚未允許使用麥克風，請用文字輸入。", input.id);
+    } else if (code === "network") {
+      showWordTip("語音需要網絡，請用文字輸入。", input.id);
+    } else {
+      showWordTip("未能聽到語音，請用文字輸入。", input.id);
+    }
+  };
+  rec.onend = () => {
+    const text = listen && listen.rec === rec ? listen.got : "";
+    if (listen && listen.rec === rec) listen = null;
+    syncMics();
+    if (!text) return;
+    input.value = text.trim();
+    submitAsk(kind);
+  };
+  try { rec.start(); } catch (err) {
+    listen = null;
+    syncMics();
+    showWordTip("這部裝置未能使用語音，請用文字輸入。", input.id);
+  }
+}
+
+function setAssess(on) {
+  document.documentElement.classList.toggle("assess", on);
+  const btn = $("#assessBtn");
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  btn.textContent = on ? "練習模式" : "評估模式";
+  $("#skyChoices").hidden = on;
+  $("#rainChoices").hidden = on;
+  $("#skyAsk").hidden = !on;
+  $("#rainAsk").hidden = !on;
+  if (!on) {
+    stopListen();
+    hideWordTip();
+  }
+}
+
+$("#assessBtn").addEventListener("click", () => {
+  setAssess($("#assessBtn").getAttribute("aria-pressed") !== "true");
+});
+[["sky", "#skyInput", "#skyGo", "#skyMic"], ["rain", "#rainInput", "#rainGo", "#rainMic"]].forEach(([kind, field, go, mic]) => {
+  $(field).addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitAsk(kind);
+    }
+  });
+  $(go).addEventListener("click", () => submitAsk(kind));
+  $(mic).addEventListener("click", () => startListen(kind));
+});
+$("#wordTipOk").addEventListener("click", hideWordTip);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#wordTip").hidden) hideWordTip();
 });
 
 function nativeFull() {
