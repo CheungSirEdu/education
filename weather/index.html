@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>第五課 天氣與我　氣溫着衫</title>
+<style>
+  :root {
+    --ink: #2a2118;
+    --card: #fffdf8;
+    --line: #e4d3bc;
+    --good: #1b7f4e;
+    --hot: #c2410c;
+    --cold: #1d4e89;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; width: 100%; max-width: 100%; }
+  body {
+    font-family: "PingFang HK", "PingFang TC", "Heiti TC", "Noto Sans TC", sans-serif;
+    color: var(--ink);
+    background: #f4efe4;
+    overflow-x: hidden;
+  }
+  button { font: inherit; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: 3px solid #1d4e89; outline-offset: 2px; }
+  .app {
+    min-height: 100dvh;
+    width: min(1180px, 100%);
+    max-width: 1180px;
+    margin: 0 auto;
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(18px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: flex-end; justify-content: space-between; }
+  h1 { font-size: 30px; line-height: 1.1; margin: 0; }
+  .sub { margin: 2px 0 0; color: #6a5344; font-size: 16px; }
+  .weathers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .weather {
+    border: 3px solid transparent;
+    background: white;
+    border-radius: 18px;
+    min-height: 64px;
+    padding: 8px 8px 10px;
+    text-align: center;
+    box-shadow: 0 1px 0 rgba(42, 33, 24, .06);
+  }
+  .weather b { display: block; font-size: 20px; line-height: 1.15; }
+  .weather span { display: block; font-size: 15px; color: #6a5344; }
+  .weather[aria-pressed="true"] { border-color: var(--ink); }
+  .weather[data-weather="hot"][aria-pressed="true"] { background: #ffe8c2; }
+  .weather[data-weather="warm"][aria-pressed="true"] { background: #e5f6d4; }
+  .weather[data-weather="cool"][aria-pressed="true"] { background: #e3f1fb; }
+  .weather[data-weather="cold"][aria-pressed="true"] { background: #e7eef8; }
+  .play {
+    display: grid;
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .play > * { min-width: 0; }
+  .stage {
+    background: white;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 10px 28px rgba(80, 50, 20, .08);
+  }
+  svg.scene {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    display: block;
+    background: linear-gradient(#b9e4fb, #d7f0c8 68%, #8fbf6a);
+  }
+  .bubble {
+    display: inline-block;
+    margin: 10px 12px 0;
+    max-width: calc(100% - 24px);
+    background: #fff;
+    border: 3px solid var(--ink);
+    border-radius: 18px;
+    padding: 6px 12px;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .say {
+    margin: 0;
+    padding: 12px 14px 14px;
+    font-size: 18px;
+    line-height: 1.45;
+    font-weight: 700;
+    min-height: 4.6em;
+  }
+  .say small { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; color: #6a5344; }
+  .mood-ok .say { background: #e7f6ee; color: var(--good); }
+  .mood-hot .say, .mood-toohot .say { background: #fff1e8; color: var(--hot); }
+  .mood-cold .say, .mood-toocold .say { background: #e8f1fb; color: var(--cold); }
+  .mood-wait .say { background: #fffdf8; color: var(--ink); }
+  .closet {
+    background: var(--card);
+    border-radius: 22px;
+    padding: 12px;
+    box-shadow: 0 10px 28px rgba(80, 50, 20, .06);
+  }
+  .who { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .who button, .opt {
+    border: 3px solid var(--line);
+    background: white;
+    border-radius: 16px;
+    min-height: 48px;
+    padding: 8px 12px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .who button[aria-pressed="true"], .opt[aria-pressed="true"] {
+    background: #e7f6ee;
+    border-color: var(--good);
+  }
+  .ghost { margin-left: auto; background: transparent; }
+  .group { margin: 0 0 10px; }
+  .group h2 { margin: 0 0 6px; font-size: 15px; color: #6a5344; font-weight: 700; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opt { display: inline-flex; align-items: center; gap: 8px; }
+  .swatch { width: 18px; height: 18px; border-radius: 6px; border: 2px solid rgba(42, 33, 24, .35); flex: none; }
+  .skin { fill: #f6c9a8; }
+  .hair-girl, .wear, .drop, .flake, .haze, .breath, #eyes-hot, #eyes-cold, #brows-sad { display: none; }
+  .who-girl .hair-boy { display: none; }
+  .who-girl .hair-girl { display: block; }
+  .on { display: block; }
+  .drop { fill: #7ec8f2; stroke: #2f6f93; stroke-width: 1.5; }
+  .mood-hot .drop.mild, .mood-toohot .drop {
+    display: block;
+    animation: drip 1s linear infinite;
+  }
+  .mood-toohot .skin { fill: #f0a08a; }
+  .mood-hot .skin { fill: #f6b89a; }
+  .mood-toocold .skin { fill: #c9dff3; }
+  .mood-cold .skin { fill: #f0d0c0; }
+  .mood-toohot .cheek, .mood-hot .cheek { fill: #e36b6b; opacity: .95; }
+  .mood-toocold .cheek, .mood-cold .cheek { fill: #7eb0e0; opacity: .9; }
+  .mood-ok #eyes-open, .mood-wait #eyes-open, .mood-hot #eyes-open, .mood-cold #eyes-open { display: block; }
+  .mood-toohot #eyes-open { display: none; }
+  .mood-toohot #eyes-hot, .mood-toocold #eyes-cold { display: block; }
+  .mood-toocold #eyes-open { display: none; }
+  .mood-toohot #brows-sad, .mood-toocold #brows-sad, .mood-hot #brows-sad, .mood-cold #brows-sad { display: block; }
+  .mood-hot #person, .mood-toohot #person, .mood-cold #person, .mood-toocold #person, .mood-ok #person {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+  }
+  .mood-toohot #person { animation: wilt 1.5s ease-in-out infinite; }
+  .mood-toocold #person { animation: shiver .11s linear infinite; }
+  .mood-cold #person { animation: shiver .24s linear infinite; }
+  .breath { fill: white; stroke: #b9c9d6; stroke-width: 2; }
+  .mood-cold .breath, .mood-toocold .breath { display: block; animation: puff 1.1s ease-out infinite; }
+  .flake { fill: white; stroke: #9fb4c9; stroke-width: 1.5; }
+  .weather-cold .flake { display: block; animation: fall 3.4s linear infinite; }
+  .haze { fill: none; stroke: #e25822; stroke-width: 3; stroke-linecap: round; opacity: 0; }
+  .weather-hot .haze { display: block; opacity: .65; animation: haze 1.3s ease-in-out infinite; }
+  .sun { transform-box: fill-box; transform-origin: center; }
+  .weather-hot .sun, .weather-warm .sun { animation: spin 14s linear infinite; }
+  .weather-cool .sun, .weather-cold .sun { display: none; }
+  .cloud-cool, .cloud-cold { display: none; }
+  .weather-cool .cloud-cool, .weather-cold .cloud-cold { display: block; }
+  @keyframes drip {
+    0% { transform: translateY(0); opacity: .95; }
+    80% { opacity: .7; }
+    100% { transform: translateY(26px); opacity: 0; }
+  }
+  @keyframes shiver {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(-3px); }
+  }
+  @keyframes wilt {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(-2.5deg); }
+  }
+  @keyframes puff {
+    0% { opacity: .15; transform: translate(0, 4px) scale(.7); }
+    100% { opacity: .85; transform: translate(10px, -8px) scale(1); }
+  }
+  @keyframes fall {
+    from { transform: translateY(-16px); }
+    to { transform: translateY(78px); opacity: .2; }
+  }
+  @keyframes haze {
+    50% { transform: translateY(-3px); opacity: .3; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .mood-toohot #person, .mood-toocold #person, .mood-cold #person,
+    .drop, .breath, .flake, .haze, .sun { animation: none !important; }
+  }
+  @media (max-width: 860px) {
+    h1 { font-size: 26px; }
+    .play { display: block; }
+    .closet { margin-top: 12px; }
+    .say { min-height: 0; }
+  }
+  @media (max-width: 640px) {
+    .weathers { grid-template-columns: 1fr 1fr; }
+    .weather b { font-size: 18px; }
+    .ghost { margin-left: 0; }
+    .bubble { font-size: 18px; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    .app { min-height: 100vh; }
+    h1 { font-size: 22px; }
+    .sub { display: none; }
+    .weathers { grid-template-columns: repeat(4, 1fr); }
+    .weather { min-height: 48px; padding: 4px 6px; }
+    .play { display: grid; grid-template-columns: minmax(180px, 32vw) minmax(0, 1fr); align-items: start; }
+    .closet { margin-top: 0; }
+    .stage { max-height: calc(100dvh - 108px); display: flex; flex-direction: column; }
+    svg.scene { height: 168px; width: 100%; flex: none; }
+    .say { min-height: 0; padding: 8px 10px; font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="app mood-wait weather-hot" id="app">
+  <header>
+    <div>
+      <h1>氣溫着衫</h1>
+      <p class="sub">二年級科學　第五課　天氣與我</p>
+    </div>
+  </header>
+  <div class="weathers" id="weathers">
+    <button type="button" class="weather" data-weather="hot" aria-pressed="true"><b>炎熱</b><span>33℃</span></button>
+    <button type="button" class="weather" data-weather="warm" aria-pressed="false"><b>溫暖</b><span>26℃</span></button>
+    <button type="button" class="weather" data-weather="cool" aria-pressed="false"><b>清涼</b><span>18℃</span></button>
+    <button type="button" class="weather" data-weather="cold" aria-pressed="false"><b>寒冷</b><span>10℃</span></button>
+  </div>
+  <div class="play">
+    <section class="stage">
+      <svg class="scene" viewBox="0 0 440 430" role="img" aria-labelledby="sceneTitle">
+        <title id="sceneTitle">小朋友跟着氣溫穿衣服</title>
+        <g class="sun" transform="translate(78 78)">
+          <g stroke="#f2b000" stroke-width="6" stroke-linecap="round">
+            <path d="M0 -48 V-34 M0 34 V48 M-48 0 H-34 M34 0 H48 M-34 -34 L-24 -24 M34 34 L24 24 M34 -34 L24 -24 M-34 34 L-24 24"/>
+          </g>
+          <circle r="26" fill="#ffd45a" stroke="#3a2a22" stroke-width="3"/>
+        </g>
+        <g class="cloud-cool" fill="#ffffff" stroke="#3a2a22" stroke-width="3">
+          <ellipse cx="86" cy="78" rx="28" ry="16"/>
+          <ellipse cx="112" cy="70" rx="22" ry="16"/>
+          <ellipse cx="126" cy="84" rx="20" ry="12"/>
+        </g>
+        <g class="cloud-cold" fill="#e7eef5" stroke="#3a2a22" stroke-width="3">
+          <ellipse cx="70" cy="86" rx="34" ry="18"/>
+          <ellipse cx="104" cy="74" rx="26" ry="18"/>
+          <ellipse cx="124" cy="92" rx="24" ry="14"/>
+        </g>
+        <g class="flake">
+          <circle cx="40" cy="150" r="5"/><circle cx="120" cy="40" r="4" style="animation-delay:.4s"/>
+          <circle cx="390" cy="60" r="5" style="animation-delay:.8s"/><circle cx="360" cy="160" r="4" style="animation-delay:1.1s"/>
+          <circle cx="300" cy="30" r="3.5" style="animation-delay:.2s"/><circle cx="24" cy="230" r="3.5" style="animation-delay:1.6s"/>
+        </g>
+        <rect x="0" y="352" width="440" height="78" fill="#8fbf6a"/>
+        <ellipse cx="230" cy="356" rx="78" ry="10" fill="#7dac55"/>
+        <g id="thermo">
+          <rect x="34" y="168" width="22" height="168" rx="11" fill="#fff" stroke="#3a2a22" stroke-width="3"/>
+          <rect id="mercury" x="40" y="186" width="10" height="142" rx="5" fill="#e23b2f"/>
+          <circle cx="45" cy="344" r="18" fill="#e23b2f" stroke="#3a2a22" stroke-width="3"/>
+          <text id="tempNum" x="45" y="390" text-anchor="middle" font-size="22" font-weight="700" fill="#2a2118">33℃</text>
+          <text id="tempName" x="45" y="412" text-anchor="middle" font-size="16" font-weight="700" fill="#2a2118">炎熱</text>
+        </g>
+        <g id="person">
+          <g id="backhair" class="hair-girl" fill="#8d5a34" stroke="#3a2a22" stroke-width="3">
+            <circle cx="168" cy="118" r="20"/>
+            <circle cx="292" cy="118" r="20"/>
+          </g>
+          <ellipse class="skin" cx="198" cy="150" rx="10" ry="14" fill="#f6c9a8" stroke="#3a2a22" stroke-width="3"/>
+          <ellipse class="skin" cx="262" cy="150" rx="10" ry="14" fill="#f6c9a8" stroke="#3a2a22" stroke-width="3"/>
+          <circle class="skin" cx="230" cy="146" r="58" fill="#f6c9a8" stroke="#3a2a22" stroke-width="3"/>
+          <path class="hair-boy" fill="#1c1c1c" stroke="#3a2a22" stroke-width="3" d="M180 128 C180 78 280 78 280 128 L274 118 C248 130 212 130 186 118 Z"/>
+          <g class="hair-girl" fill="#8d5a34" stroke="#3a2a22" stroke-width="3">
+            <path d="M184 138 C184 92 276 92 276 138 L276 124 C250 136 210 136 184 124 Z"/>
+            <circle cx="168" cy="112" r="18"/>
+            <circle cx="292" cy="112" r="18"/>
+          </g>
+          <g class="skin" stroke="#3a2a22" stroke-width="3">
+            <rect x="206" y="198" width="48" height="22" rx="8"/>
+            <rect x="196" y="214" width="68" height="62" rx="20"/>
+            <rect x="164" y="214" width="30" height="64" rx="14"/>
+            <rect x="246" y="214" width="30" height="64" rx="14"/>
+            <circle cx="179" cy="280" r="12"/>
+            <circle cx="281" cy="280" r="12"/>
+            <rect x="206" y="268" width="22" height="78" rx="10"/>
+            <rect x="232" y="268" width="22" height="78" rx="10"/>
+            <ellipse cx="217" cy="348" rx="14" ry="8"/>
+            <ellipse cx="243" cy="348" rx="14" ry="8"/>
+          </g>
+          <g fill="#fffdf8" stroke="#3a2a22" stroke-width="3">
+            <path d="M208 214 h24 l6 8 v36 h-36 v-36 z"/>
+            <path d="M206 270 h48 v8 c0 14 -8 22 -16 22 h-16 c-8 0 -16 -8 -16 -22 z"/>
+          </g>
+          <g id="wear-vest" class="wear" fill="#f2c14e" stroke="#3a2a22" stroke-width="3">
+            <path d="M204 214 h32 l8 10 v40 h-48 v-40 z"/>
+          </g>
+          <g id="wear-tee" class="wear" fill="#3b82f6" stroke="#3a2a22" stroke-width="3">
+            <path d="M198 210 h44 l8 10 v48 c0 8 -8 14 -16 14 h-28 c-8 0 -16 -6 -16 -14 v-48 z"/>
+            <rect x="162" y="214" width="38" height="30" rx="12"/>
+            <rect x="240" y="214" width="38" height="30" rx="12"/>
+          </g>
+          <g id="wear-long" class="wear" fill="#1f8a5b" stroke="#3a2a22" stroke-width="3">
+            <path d="M198 210 h44 l8 10 v48 c0 8 -8 14 -16 14 h-28 c-8 0 -16 -6 -16 -14 v-48 z"/>
+            <rect x="158" y="214" width="36" height="66" rx="14"/>
+            <rect x="246" y="214" width="36" height="66" rx="14"/>
+            <circle cx="176" cy="280" r="11" fill="#1f8a5b"/>
+            <circle cx="284" cy="280" r="11" fill="#1f8a5b"/>
+          </g>
+          <g id="wear-shorts" class="wear" fill="#2f5d34" stroke="#3a2a22" stroke-width="3">
+            <path d="M202 268 h56 v28 c0 8 -8 12 -14 12 h-6 l-8 -16 l-8 16 h-6 c-6 0 -14 -4 -14 -12 z"/>
+          </g>
+          <g id="wear-skirt" class="wear" fill="#e56b93" stroke="#3a2a22" stroke-width="3">
+            <path d="M200 268 h60 l16 48 h-92 z"/>
+          </g>
+          <g id="wear-pants" class="wear" fill="#243e73" stroke="#3a2a22" stroke-width="3">
+            <path d="M204 266 h22 v78 h-22 z"/>
+            <path d="M230 266 h22 v78 h-22 z"/>
+            <path d="M202 266 h56 v16 h-56 z"/>
+          </g>
+          <g id="wear-light" class="wear" fill="#9ccc65" stroke="#3a2a22" stroke-width="3">
+            <path d="M190 206 h22 v62 h-8 c-8 0 -14 -8 -14 -16 z"/>
+            <path d="M228 206 h22 v46 c0 8 -6 16 -14 16 h-8 z"/>
+            <rect x="156" y="210" width="34" height="68" rx="14"/>
+            <rect x="250" y="210" width="34" height="68" rx="14"/>
+          </g>
+          <g id="wear-thick" class="wear" fill="#d64550" stroke="#3a2a22" stroke-width="3">
+            <path d="M188 198 h84 v78 c0 12 -12 18 -24 18 h-36 c-12 0 -24 -6 -24 -18 z"/>
+            <rect x="148" y="206" width="42" height="74" rx="18"/>
+            <rect x="250" y="206" width="42" height="74" rx="18"/>
+            <path d="M210 198 h40 v14 h-40 z" fill="#b4323c"/>
+            <circle cx="168" cy="282" r="13"/>
+            <circle cx="292" cy="282" r="13"/>
+          </g>
+          <g id="wear-sandals" class="wear" fill="none" stroke="#6b4423" stroke-width="3" stroke-linecap="round">
+            <ellipse cx="217" cy="350" rx="14" ry="7" fill="#c68642"/>
+            <ellipse cx="243" cy="350" rx="14" ry="7" fill="#c68642"/>
+            <path d="M206 346 h22 M232 346 h22"/>
+          </g>
+          <g id="wear-sneakers" class="wear" fill="#f7f7f7" stroke="#3a2a22" stroke-width="3">
+            <path d="M200 336 h28 v8 c0 8 -6 12 -14 12 h-16 z"/>
+            <path d="M228 336 h28 v8 c0 8 -8 12 -16 12 h-14 z"/>
+            <path d="M204 340 h20 M232 340 h20" stroke="#3b82f6" fill="none"/>
+          </g>
+          <g id="wear-boots" class="wear" fill="#6b4423" stroke="#3a2a22" stroke-width="3">
+            <path d="M202 312 h24 v32 c0 8 -6 12 -14 12 h-16 z"/>
+            <path d="M230 312 h24 v32 c0 8 -8 12 -16 12 h-14 z"/>
+          </g>
+          <g id="face">
+            <ellipse class="cheek" cx="196" cy="158" rx="10" ry="6" fill="#f4b4a8" opacity=".85"/>
+            <ellipse class="cheek" cx="264" cy="158" rx="10" ry="6" fill="#f4b4a8" opacity=".85"/>
+            <g id="brows-sad" fill="none" stroke="#3a2a22" stroke-width="3" stroke-linecap="round">
+              <path d="M200 118 l16 6"/>
+              <path d="M260 118 l-16 6"/>
+            </g>
+            <g id="eyes-open" fill="#5c4033">
+              <circle cx="210" cy="142" r="5"/>
+              <circle cx="250" cy="142" r="5"/>
+              <circle cx="212" cy="140" r="1.6" fill="#fff"/>
+              <circle cx="252" cy="140" r="1.6" fill="#fff"/>
+            </g>
+            <g id="eyes-hot" fill="none" stroke="#3a2a22" stroke-width="3.5" stroke-linecap="round">
+              <path d="M200 144 Q210 136 220 144"/>
+              <path d="M240 144 Q250 136 260 144"/>
+            </g>
+            <g id="eyes-cold">
+              <ellipse cx="210" cy="144" rx="6" ry="7" fill="#fff" stroke="#3a2a22" stroke-width="2.5"/>
+              <ellipse cx="250" cy="144" rx="6" ry="7" fill="#fff" stroke="#3a2a22" stroke-width="2.5"/>
+              <circle cx="210" cy="145" r="2.6" fill="#5c4033"/>
+              <circle cx="250" cy="145" r="2.6" fill="#5c4033"/>
+            </g>
+            <path id="mouth" d="M214 164 Q230 174 246 164" fill="none" stroke="#3a2a22" stroke-width="3.5" stroke-linecap="round"/>
+          </g>
+          <g id="wear-sun" class="wear" fill="#e6b325" stroke="#3a2a22" stroke-width="3">
+            <ellipse cx="230" cy="96" rx="74" ry="12"/>
+            <ellipse cx="230" cy="78" rx="32" ry="20"/>
+            <rect x="200" y="86" width="60" height="8" fill="#c2410c" stroke="none"/>
+          </g>
+          <g id="wear-coldhat" class="wear" fill="#355c9b" stroke="#3a2a22" stroke-width="3">
+            <path d="M180 128 C180 78 280 78 280 128 L272 120 C250 108 210 108 188 120 Z"/>
+            <circle cx="230" cy="74" r="10" fill="#f2f2f2"/>
+          </g>
+          <g id="wear-scarf" class="wear" fill="#ef6c2f" stroke="#3a2a22" stroke-width="3">
+            <rect x="200" y="186" width="60" height="20" rx="8"/>
+            <rect x="246" y="200" width="16" height="46" rx="7"/>
+          </g>
+          <g class="drop mild" style="animation-delay:0s"><circle cx="214" cy="112" r="4"/></g>
+          <g class="drop mild" style="animation-delay:.35s"><circle cx="252" cy="118" r="3.5"/></g>
+          <g class="drop mild" style="animation-delay:.15s"><circle cx="188" cy="150" r="3.5"/></g>
+          <g class="drop" style="animation-delay:.55s"><circle cx="168" cy="230" r="4"/></g>
+          <g class="drop" style="animation-delay:.2s"><circle cx="300" cy="236" r="4"/></g>
+          <g class="drop" style="animation-delay:.7s"><circle cx="230" cy="210" r="4.5"/></g>
+          <g class="drop" style="animation-delay:.4s"><circle cx="206" cy="248" r="3.5"/></g>
+          <g class="drop" style="animation-delay:.9s"><circle cx="270" cy="200" r="3.5"/></g>
+          <g class="breath">
+            <ellipse cx="286" cy="160" rx="12" ry="8"/>
+            <ellipse cx="308" cy="148" rx="16" ry="10"/>
+          </g>
+          <g class="haze">
+            <path d="M150 188 q14 -8 28 0"/><path d="M286 196 q14 -8 28 0" style="animation-delay:.4s"/>
+          </g>
+        </g>
+      </svg>
+      <p class="bubble" id="bubble">幫我選衫</p>
+      <p class="say" id="say">請幫小朋友選上衣和褲子，再看看這天氣舒不舒服。<small id="worn">還未選衫。</small></p>
+    </section>
+    <section class="closet" id="closet">
+      <div class="who">
+        <button type="button" data-who="boy" aria-pressed="true">男仔</button>
+        <button type="button" data-who="girl" aria-pressed="false">女仔</button>
+        <button type="button" class="ghost" id="clear">脫下全部</button>
+      </div>
+      <div class="group">
+        <h2>上衣（選一件）</h2>
+        <div class="opts">
+          <button type="button" class="opt" data-slot="top" data-id="vest"><i class="swatch" style="background:#f2c14e"></i>背心</button>
+          <button type="button" class="opt" data-slot="top" data-id="tee"><i class="swatch" style="background:#3b82f6"></i>短袖衫</button>
+          <button type="button" class="opt" data-slot="top" data-id="long"><i class="swatch" style="background:#1f8a5b"></i>長袖衫</button>
+        </div>
+      </div>
+      <div class="group">
+        <h2>下身（選一件）</h2>
+        <div class="opts">
+          <button type="button" class="opt" data-slot="bottom" data-id="shorts"><i class="swatch" style="background:#2f5d34"></i>短褲</button>
+          <button type="button" class="opt" data-slot="bottom" data-id="skirt"><i class="swatch" style="background:#e56b93"></i>短裙</button>
+          <button type="button" class="opt" data-slot="bottom" data-id="pants"><i class="swatch" style="background:#243e73"></i>長褲</button>
+        </div>
+      </div>
+      <div class="group">
+        <h2>外套（可選）</h2>
+        <div class="opts">
+          <button type="button" class="opt" data-slot="coat" data-id="light"><i class="swatch" style="background:#9ccc65"></i>薄外套</button>
+          <button type="button" class="opt" data-slot="coat" data-id="thick"><i class="swatch" style="background:#d64550"></i>厚外套</button>
+        </div>
+      </div>
+      <div class="group">
+        <h2>頭和頸（可選）</h2>
+        <div class="opts">
+          <button type="button" class="opt" data-slot="hat" data-id="sun"><i class="swatch" style="background:#e6b325"></i>太陽帽</button>
+          <button type="button" class="opt" data-slot="hat" data-id="coldhat"><i class="swatch" style="background:#355c9b"></i>冷帽</button>
+          <button type="button" class="opt" data-slot="scarf" data-id="scarf"><i class="swatch" style="background:#ef6c2f"></i>頸巾</button>
+        </div>
+      </div>
+      <div class="group">
+        <h2>鞋（選一對）</h2>
+        <div class="opts">
+          <button type="button" class="opt" data-slot="shoes" data-id="sandals"><i class="swatch" style="background:#c68642"></i>涼鞋</button>
+          <button type="button" class="opt" data-slot="shoes" data-id="sneakers"><i class="swatch" style="background:#f7f7f7"></i>波鞋</button>
+          <button type="button" class="opt" data-slot="shoes" data-id="boots"><i class="swatch" style="background:#6b4423"></i>靴子</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+(function () {
+  var SLOTS = { top: null, bottom: null, coat: null, hat: null, scarf: false, shoes: null };
+  var weather = "hot";
+  var who = "boy";
+  var W = {
+    top: { vest: 0, tee: 1, long: 2 },
+    bottom: { shorts: 0, skirt: 0, pants: 2 },
+    coat: { light: 2, thick: 4 },
+    hat: { sun: 0, coldhat: 2 },
+    shoes: { sandals: 0, sneakers: 1, boots: 2 }
+  };
+  var NAME = {
+    vest: "背心", tee: "短袖衫", long: "長袖衫",
+    shorts: "短褲", skirt: "短裙", pants: "長褲",
+    light: "薄外套", thick: "厚外套",
+    sun: "太陽帽", coldhat: "冷帽", scarf: "頸巾",
+    sandals: "涼鞋", sneakers: "波鞋", boots: "靴子"
+  };
+  var HI = { hot: 2, warm: 5, cool: 7, cold: 16 };
+  var LO = { hot: 0, warm: 3, cool: 5, cold: 8 };
+  var TEMP = {
+    hot: { n: "33℃", name: "炎熱", y: 178, h: 150 },
+    warm: { n: "26℃", name: "溫暖", y: 214, h: 114 },
+    cool: { n: "18℃", name: "清涼", y: 250, h: 78 },
+    cold: { n: "10℃", name: "寒冷", y: 286, h: 42 }
+  };
+  var BUBBLE = {
+    wait: "幫我選衫",
+    ok: "好舒服",
+    hot: "有點熱",
+    toohot: "成身是汗",
+    cold: "有點凍",
+    toocold: "好凍呀"
+  };
+  var MOUTH = {
+    wait: "M216 166 Q230 176 244 166",
+    ok: "M210 162 Q230 180 250 162",
+    hot: "M212 172 Q230 164 248 172",
+    toohot: "M208 176 Q230 160 252 176",
+    cold: "M212 170 Q230 164 248 170",
+    toocold: "M208 174 Q222 164 230 174 Q238 184 252 170"
+  };
+  var SAY = {
+    wait: "請幫小朋友選上衣和褲子，再看看這天氣舒不舒服。",
+    ok: {
+      hot: "這套衫適合炎熱的天氣，身體覺得舒服。",
+      warm: "這套衫適合溫暖的天氣，身體覺得舒服。",
+      cool: "這套衫適合清涼的天氣，身體覺得舒服。",
+      cold: "這套衫適合寒冷的天氣，身體暖暖的。"
+    },
+    hot: {
+      hot: "有點熱。炎熱的天氣可以穿少一點。",
+      warm: "有點熱。溫暖的天氣不用穿太厚。",
+      cool: "有點熱。清涼的天氣不用穿厚外套。",
+      cold: "穿得很暖，適合寒冷的天氣。"
+    },
+    toohot: {
+      hot: "太熱了！穿太多衫，成身都是汗，表情也不開心。",
+      warm: "太熱了！穿得太厚，成身都是汗，表情也不開心。",
+      cool: "太熱了！清涼的天氣不用穿這麼多。",
+      cold: "穿得很暖，適合寒冷的天氣。"
+    },
+    cold: {
+      hot: "這套衫很清涼，適合炎熱的天氣。",
+      warm: "有點涼。可以加一條長褲或一件薄外套。",
+      cool: "有點凍。清涼的天氣可以穿長袖、長褲和薄外套。",
+      cold: "有點凍。寒冷的天氣可以再加厚外套、冷帽或頸巾。"
+    },
+    toocold: {
+      cold: "好凍呀！天氣寒冷，穿得不夠暖，小朋友冷得發抖。"
+    }
+  };
+
+  function warmth() {
+    var n = 0;
+    ["top", "bottom", "coat", "hat", "shoes"].forEach(function (slot) {
+      if (SLOTS[slot]) n += W[slot][SLOTS[slot]];
+    });
+    if (SLOTS.scarf) n += 2;
+    return n;
+  }
+
+  function dressed() {
+    return !!(SLOTS.top || SLOTS.bottom || SLOTS.coat);
+  }
+
+  function reaction(w, has) {
+    if (!has) return "wait";
+    var over = w - HI[weather];
+    var under = LO[weather] - w;
+    if (weather === "hot" && w >= 4) return "toohot";
+    if (over >= 4) return "toohot";
+    if (over >= 1) return "hot";
+    if (weather === "cold" && w <= 4) return "toocold";
+    if (under >= 1) return "cold";
+    return "ok";
+  }
+
+  function wornList() {
+    var list = [];
+    ["top", "bottom", "coat", "hat"].forEach(function (slot) {
+      if (SLOTS[slot]) list.push(NAME[SLOTS[slot]]);
+    });
+    if (SLOTS.scarf) list.push(NAME.scarf);
+    if (SLOTS.shoes) list.push(NAME[SLOTS.shoes]);
+    return list;
+  }
+
+  function showWear(id, on) {
+    var el = document.getElementById("wear-" + id);
+    if (el) el.classList.toggle("on", on);
+  }
+
+  function render() {
+    var has = dressed();
+    var w = warmth();
+    var mood = reaction(w, has);
+    var app = document.getElementById("app");
+    app.className = "app mood-" + mood + " weather-" + weather + (who === "girl" ? " who-girl" : " who-boy");
+    document.querySelectorAll("#weathers button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-weather") === weather ? "true" : "false");
+    });
+    document.querySelectorAll("[data-who]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-who") === who ? "true" : "false");
+    });
+    document.querySelectorAll(".opt").forEach(function (b) {
+      var slot = b.getAttribute("data-slot");
+      var id = b.getAttribute("data-id");
+      var on = slot === "scarf" ? SLOTS.scarf : SLOTS[slot] === id;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    ["vest", "tee", "long", "shorts", "skirt", "pants", "light", "thick", "sun", "coldhat", "scarf", "sandals", "sneakers", "boots"].forEach(function (id) {
+      var on = false;
+      if (id === "scarf") on = SLOTS.scarf;
+      else on = SLOTS.top === id || SLOTS.bottom === id || SLOTS.coat === id || SLOTS.hat === id || SLOTS.shoes === id;
+      showWear(id, on);
+    });
+    var mercury = document.getElementById("mercury");
+    var spec = TEMP[weather];
+    mercury.setAttribute("y", spec.y);
+    mercury.setAttribute("height", spec.h);
+    document.getElementById("tempNum").textContent = spec.n;
+    document.getElementById("tempName").textContent = spec.name;
+    document.getElementById("mouth").setAttribute("d", MOUTH[mood]);
+    document.getElementById("bubble").textContent = BUBBLE[mood];
+    var line = SAY[mood][weather] || SAY[mood];
+    if (mood === "ok" && weather === "hot" && SLOTS.hat === "sun") {
+      line += "太陽帽可以擋住猛烈的陽光。";
+    }
+    var list = wornList();
+    document.getElementById("say").innerHTML = line + "<small>" + (list.length ? "穿着：" + list.join("、") + "。" : "還未選衫。") + "</small>";
+  }
+
+  document.getElementById("weathers").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-weather]");
+    if (!b) return;
+    weather = b.getAttribute("data-weather");
+    render();
+  });
+  document.getElementById("closet").addEventListener("click", function (e) {
+    var whoBtn = e.target.closest("button[data-who]");
+    if (whoBtn) {
+      who = whoBtn.getAttribute("data-who");
+      render();
+      return;
+    }
+    var b = e.target.closest("button[data-slot]");
+    if (!b) return;
+    var slot = b.getAttribute("data-slot");
+    var id = b.getAttribute("data-id");
+    if (slot === "scarf") SLOTS.scarf = !SLOTS.scarf;
+    else if (SLOTS[slot] === id) SLOTS[slot] = null;
+    else SLOTS[slot] = id;
+    render();
+  });
+  document.getElementById("clear").addEventListener("click", function () {
+    SLOTS.top = SLOTS.bottom = SLOTS.coat = SLOTS.hat = SLOTS.shoes = null;
+    SLOTS.scarf = false;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
