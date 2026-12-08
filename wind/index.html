@@ -52,6 +52,7 @@
     border-radius: 999px;
     font-weight: 800;
     font-size: clamp(15px, 1.8vw, 18px);
+    white-space: nowrap;
   }
   .modes button[aria-selected="true"] { background: #17324a; color: #fff; border-color: #17324a; }
   .full {
@@ -214,9 +215,9 @@
     </div>
     <div class="head-actions">
       <p class="score" id="score" hidden>答對 0 題</p>
-      <div class="modes" role="tablist" aria-label="玩法">
-        <button type="button" id="modeLook" role="tab" aria-selected="true">自己揀</button>
-        <button type="button" id="modeQuiz" role="tab" aria-selected="false">猜一猜</button>
+      <div class="modes" role="tablist" aria-label="模式">
+        <button type="button" id="modeLook" role="tab" aria-selected="true">學習模式</button>
+        <button type="button" id="modeQuiz" role="tab" aria-selected="false">評估模式</button>
       </div>
     </div>
   </header>
@@ -1443,7 +1444,7 @@ function frame(now) {
 }
 
 const opened = (location.hash || "").replace("#", "");
-if (opened === "quiz") enterQuiz();
+if (opened === "quiz" || opened === "assess") enterQuiz();
 else {
   if (LEVEL[opened]) shown = opened;
   snapView();
