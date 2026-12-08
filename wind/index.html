@@ -288,14 +288,16 @@ function snapView() {
   cur.flag = g.flag;
   cur.sky0 = g.sky0.slice(); cur.sky1 = g.sky1.slice();
   cur.sea0 = g.sea0.slice(); cur.sea1 = g.sea1.slice(); cur.sea2 = g.sea2.slice();
-  blowT = shown === "storm" ? 0 : -1;
+  blowT = shown === "strong" || shown === "storm" ? 0 : -1;
 }
 function stormBlow() {
-  if (shown !== "storm" || blowT < 0) return { tug: 0, released: false, fly: 0, carry: 0 };
+  if ((shown !== "strong" && shown !== "storm") || blowT < 0) {
+    return { tug: 0, released: false, fly: 0, carry: 0 };
+  }
   const tug = Math.max(0, Math.min(1, (blowT - 0.35) / 0.4));
   const released = blowT > 0.8;
   const fly = released ? Math.max(0, Math.min(1, (blowT - 0.8) / 1.05)) : 0;
-  const carry = Math.max(0, Math.min(1, (blowT - 2.05) / 3.6));
+  const carry = shown === "storm" ? Math.max(0, Math.min(1, (blowT - 2.05) / 3.6)) : 0;
   return { tug: released ? 1 : tug, released, fly, carry };
 }
 function easeView(dt) {
@@ -766,7 +768,7 @@ function drawGirl(x, ground) {
   const handX = mix(15, 1, flip);
   const handY = mix(-57, -70, flip) + sway * 0.6;
   ctx.lineCap = "round";
-  if (blow.released) {
+  if (blow.released && (blow.fly < 1 || blow.carry > 0)) {
     ctx.strokeStyle = "#ffd7ba";
     ctx.lineWidth = 3.6;
     ctx.beginPath();
@@ -776,6 +778,19 @@ function drawGirl(x, ground) {
     ctx.beginPath();
     ctx.moveTo(0, -50);
     ctx.quadraticCurveTo(12, -66, 18, -80);
+    ctx.stroke();
+  } else if (blow.released) {
+    ctx.strokeStyle = "#ef3b3b";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(2, -60);
+    ctx.lineTo(8, -40);
+    ctx.stroke();
+    ctx.strokeStyle = "#ffd7ba";
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(6, -46);
+    ctx.lineTo(11, -38);
     ctx.stroke();
   } else {
     ctx.strokeStyle = "#ef3b3b";
