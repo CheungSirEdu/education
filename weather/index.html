@@ -38,7 +38,23 @@
     flex-direction: column;
     gap: 10px;
   }
-  header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: flex-end; justify-content: space-between; }
+  header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: flex-end; justify-content: space-between; padding-right: 112px; }
+  .full-btn {
+    position: fixed;
+    z-index: 30;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    min-height: 48px;
+    padding: 8px 14px;
+    border: 3px solid var(--ink);
+    border-radius: 16px;
+    background: #fff;
+    font-size: 18px;
+    font-weight: 800;
+    box-shadow: 0 4px 14px rgba(42, 33, 24, .12);
+  }
+  .full-btn[aria-pressed="true"] { background: #e7f6ee; }
+  :fullscreen .app, :-webkit-full-screen .app { width: 100%; max-width: none; }
   h1 { font-size: 30px; line-height: 1.1; margin: 0; }
   .sub { margin: 2px 0 0; color: #6a5344; font-size: 16px; }
   .weathers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -53,11 +69,39 @@
   }
   .weather b { display: block; font-size: 20px; line-height: 1.15; }
   .weather span { display: block; font-size: 15px; color: #6a5344; }
-  .weather[aria-pressed="true"] { border-color: var(--ink); }
-  .weather[data-weather="hot"][aria-pressed="true"] { background: #ffe8c2; }
-  .weather[data-weather="warm"][aria-pressed="true"] { background: #e5f6d4; }
-  .weather[data-weather="cool"][aria-pressed="true"] { background: #e3f1fb; }
-  .weather[data-weather="cold"][aria-pressed="true"] { background: #e7eef8; }
+  .weather[aria-current="step"] { border-color: var(--ink); }
+  .weather[data-weather="hot"][aria-current="step"] { background: #ffe8c2; }
+  .weather[data-weather="warm"][aria-current="step"] { background: #e5f6d4; }
+  .weather[data-weather="cool"][aria-current="step"] { background: #e3f1fb; }
+  .weather[data-weather="cold"][aria-current="step"] { background: #e7eef8; }
+  .weather.done { background: #e7f6ee; }
+  .answer { padding: 0 12px 14px; }
+  .ask { margin: 0 0 8px; font-size: 17px; font-weight: 700; line-height: 1.45; }
+  .answer-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .answer-row input {
+    flex: 1 1 140px;
+    min-width: 0;
+    min-height: 48px;
+    border: 3px solid var(--line);
+    border-radius: 14px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .answer-row button, #again {
+    min-height: 48px;
+    border: 3px solid var(--ink);
+    border-radius: 14px;
+    background: white;
+    padding: 8px 12px;
+    font-weight: 800;
+  }
+  .answer-row button[type="submit"] { background: #1b7f4e; color: white; border-color: #1b7f4e; }
+  #mic[aria-pressed="true"] { background: #fff1e8; border-color: var(--hot); }
+  .judge { min-height: 1.4em; margin: 8px 0 0; font-weight: 800; }
+  .judge.ok { color: var(--good); }
+  .judge.bad { color: var(--hot); }
   .play {
     display: grid;
     grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
@@ -218,31 +262,33 @@
   }
   @media (max-height: 520px) and (orientation: landscape) {
     .app { min-height: 100vh; }
+    header { min-height: 48px; align-items: center; }
     h1 { font-size: 22px; }
     .sub { display: none; }
     .weathers { grid-template-columns: repeat(4, 1fr); }
     .weather { min-height: 48px; padding: 4px 6px; }
     .play { display: grid; grid-template-columns: minmax(180px, 32vw) minmax(0, 1fr); align-items: start; }
     .closet { margin-top: 0; }
-    .stage { max-height: calc(100dvh - 108px); display: flex; flex-direction: column; }
-    svg.scene { height: 168px; width: 100%; flex: none; }
+    .stage { max-height: calc(100dvh - 120px); display: flex; flex-direction: column; overflow: auto; }
+    svg.scene { height: 150px; width: 100%; flex: none; }
     .say { min-height: 0; padding: 8px 10px; font-size: 15px; }
   }
 </style>
 </head>
 <body>
-<div class="app mood-wait weather-hot" id="app">
+<button type="button" class="full-btn" id="fullBtn" aria-pressed="false">全螢幕</button>
+<div class="app mood-wait weather-cold" id="app">
   <header>
     <div>
       <h1>氣溫和衣着</h1>
       <p class="sub">二年級科學　第五課　天氣與我</p>
     </div>
   </header>
-  <div class="weathers" id="weathers">
-    <button type="button" class="weather" data-weather="hot" aria-pressed="true"><b>炎熱</b><span>33℃</span></button>
-    <button type="button" class="weather" data-weather="warm" aria-pressed="false"><b>溫暖</b><span>26℃</span></button>
-    <button type="button" class="weather" data-weather="cool" aria-pressed="false"><b>清涼</b><span>18℃</span></button>
-    <button type="button" class="weather" data-weather="cold" aria-pressed="false"><b>寒冷</b><span>10℃</span></button>
+  <div class="weathers" id="weathers" aria-label="情景">
+    <div class="weather" data-weather="cold" aria-current="step"><b>情景一</b><span>10℃</span></div>
+    <div class="weather" data-weather="cool"><b>情景二</b><span>18℃</span></div>
+    <div class="weather" data-weather="warm"><b>情景三</b><span>26℃</span></div>
+    <div class="weather" data-weather="hot"><b>情景四</b><span>33℃</span></div>
   </div>
   <div class="play">
     <section class="stage">
@@ -273,10 +319,10 @@
         <ellipse cx="230" cy="356" rx="78" ry="10" fill="#7dac55"/>
         <g id="thermo">
           <rect x="34" y="168" width="22" height="168" rx="11" fill="#fff" stroke="#3a2a22" stroke-width="3"/>
-          <rect id="mercury" x="40" y="186" width="10" height="142" rx="5" fill="#e23b2f"/>
+          <rect id="mercury" x="40" y="286" width="10" height="42" rx="5" fill="#e23b2f"/>
           <circle cx="45" cy="344" r="18" fill="#e23b2f" stroke="#3a2a22" stroke-width="3"/>
-          <text id="tempNum" x="45" y="390" text-anchor="middle" font-size="22" font-weight="700" fill="#2a2118">33℃</text>
-          <text id="tempName" x="45" y="412" text-anchor="middle" font-size="16" font-weight="700" fill="#2a2118">炎熱</text>
+          <text id="tempNum" x="45" y="390" text-anchor="middle" font-size="22" font-weight="700" fill="#2a2118">10℃</text>
+          <text id="tempName" x="45" y="412" text-anchor="middle" font-size="16" font-weight="700" fill="#2a2118">？</text>
         </g>
         <g id="person">
           <g id="backhair" class="hair-girl" fill="#8d5a34" stroke="#3a2a22" stroke-width="3">
@@ -442,7 +488,17 @@
         </g>
       </svg>
       <p class="bubble" id="bubble">幫我選衫</p>
-      <p class="say" id="say">請幫小朋友選上衣和褲子，再看看這天氣舒不舒服。<small id="worn">還未選衫。</small></p>
+      <p class="say" id="say">請先選上衣和褲子，看看小朋友舒不舒服。然後說出這是哪一種氣溫。<small id="worn">還未選衫。</small></p>
+      <form class="answer" id="answer">
+        <p class="ask" id="ask">說出或輸入這個情景的氣溫：寒冷、清涼、溫暖、炎熱。</p>
+        <div class="answer-row" id="answerRow">
+          <input id="word" type="text" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="氣溫詞語" placeholder="在這裡打字">
+          <button type="submit">提交</button>
+          <button type="button" id="mic" aria-pressed="false">用語音說</button>
+        </div>
+        <button type="button" id="again" hidden>再玩一次</button>
+        <p class="judge" id="judge" role="status"></p>
+      </form>
     </section>
     <section class="closet" id="closet">
       <div class="who">
@@ -495,7 +551,13 @@
 <script>
 (function () {
   var SLOTS = { top: null, bottom: null, coat: null, hat: null, scarf: false, shoes: null };
-  var weather = "hot";
+  var ORDER = ["cold", "cool", "warm", "hot"];
+  var STEP_NAME = ["情景一", "情景二", "情景三", "情景四"];
+  var weather = "cold";
+  var step = 0;
+  var revealed = false;
+  var finished = false;
+  var locking = false;
   var who = "boy";
   var W = {
     top: { vest: 0, tee: 1, long: 2 },
@@ -536,35 +598,19 @@
     toocold: "M208 174 Q222 164 230 174 Q238 184 252 170"
   };
   var SAY = {
-    wait: "請幫小朋友選上衣和褲子，再看看這天氣舒不舒服。",
-    ok: {
-      hot: "這套衫適合炎熱的天氣，身體覺得舒服。",
-      warm: "這套衫適合溫暖的天氣，身體覺得舒服。",
-      cool: "這套衫適合清涼的天氣，身體覺得舒服。",
-      cold: "這套衫適合寒冷的天氣，身體暖暖的。"
-    },
-    hot: {
-      hot: "有點熱。炎熱的天氣可以穿少一點。",
-      warm: "有點熱。溫暖的天氣不用穿太厚。",
-      cool: "有點熱。清涼的天氣不用穿厚外套。",
-      cold: "穿得很暖，適合寒冷的天氣。"
-    },
-    toohot: {
-      hot: "太熱了！穿太多衫，成身都是汗，表情也不開心。",
-      warm: "太熱了！穿得太厚，成身都是汗，表情也不開心。",
-      cool: "太熱了！清涼的天氣不用穿這麼多。",
-      cold: "穿得很暖，適合寒冷的天氣。"
-    },
-    cold: {
-      hot: "這套衫很清涼，適合炎熱的天氣。",
-      warm: "有點涼。可以加一條長褲或一件薄外套。",
-      cool: "有點凍。清涼的天氣可以穿長袖、長褲和薄外套。",
-      cold: "有點凍。寒冷的天氣可以再加厚外套、冷帽或頸巾。"
-    },
-    toocold: {
-      cold: "好凍呀！天氣寒冷，穿得不夠暖，小朋友冷得發抖。"
-    }
+    wait: "請先選上衣和褲子，看看小朋友舒不舒服。然後說出這是哪一種氣溫。",
+    ok: "這套衫適合這個天氣，身體覺得舒服。請說出氣溫的詞語。",
+    hot: "有點熱。可以穿少一點。請說出氣溫的詞語。",
+    toohot: "太熱了！穿太多衫，成身都是汗。請說出氣溫的詞語。",
+    cold: "有點凍。可以再加外套。請說出氣溫的詞語。",
+    toocold: "好凍呀！穿得不夠暖，小朋友冷得發抖。請說出氣溫的詞語。"
   };
+  var WORDS = [
+    { id: "cold", text: "寒冷" },
+    { id: "cool", text: "清涼" },
+    { id: "warm", text: "溫暖" },
+    { id: "hot", text: "炎熱" }
+  ];
 
   function warmth() {
     var n = 0;
@@ -612,8 +658,14 @@
     var mood = reaction(w, has);
     var app = document.getElementById("app");
     app.className = "app mood-" + mood + " weather-" + weather + (who === "girl" ? " who-girl" : " who-boy");
-    document.querySelectorAll("#weathers button").forEach(function (b) {
-      b.setAttribute("aria-pressed", b.getAttribute("data-weather") === weather ? "true" : "false");
+    document.querySelectorAll("#weathers .weather").forEach(function (b, i) {
+      var id = b.getAttribute("data-weather");
+      var passed = i < step || (finished && i === step);
+      b.classList.toggle("done", passed);
+      if (id === weather && !finished) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
+      b.querySelector("b").textContent = passed ? TEMP[id].name : STEP_NAME[i];
+      b.querySelector("span").textContent = TEMP[id].n;
     });
     document.querySelectorAll("[data-who]").forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-who") === who ? "true" : "false");
@@ -637,23 +689,155 @@
     mercury.setAttribute("y", spec.y);
     mercury.setAttribute("height", spec.h);
     document.getElementById("tempNum").textContent = spec.n;
-    document.getElementById("tempName").textContent = spec.name;
+    document.getElementById("tempName").textContent = (revealed || finished) ? spec.name : "？";
     document.getElementById("mouth").setAttribute("d", MOUTH[mood]);
-    document.getElementById("bubble").textContent = BUBBLE[mood];
-    var line = SAY[mood][weather] || SAY[mood];
-    if (mood === "ok" && weather === "hot" && SLOTS.hat === "sun") {
+    document.getElementById("bubble").textContent = finished ? "完成了" : BUBBLE[mood];
+    var line = finished ? "四個情景都完成了。你說出了寒冷、清涼、溫暖、炎熱。" : SAY[mood];
+    if (!finished && mood === "ok" && weather === "hot" && SLOTS.hat === "sun") {
       line += "太陽帽可以擋住猛烈的陽光。";
     }
+    document.getElementById("answerRow").hidden = finished;
+    document.getElementById("again").hidden = !finished;
+    document.getElementById("ask").textContent = finished
+      ? "可以再玩一次，由寒冷再轉到炎熱。"
+      : "說出或輸入這個情景的氣溫：寒冷、清涼、溫暖、炎熱。";
     var list = wornList();
     document.getElementById("say").innerHTML = line + "<small>" + (list.length ? "穿着：" + list.join("、") + "。" : "還未選衫。") + "</small>";
   }
 
-  document.getElementById("weathers").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-weather]");
-    if (!b) return;
-    weather = b.getAttribute("data-weather");
+  function normWord(s) {
+    return String(s || "").replace(/\s+/g, "").replace(/[，。！？、,.!?]/g, "").replace(/温暖/g, "溫暖").replace(/清凉/g, "清涼");
+  }
+
+  function whichWord(s) {
+    var t = normWord(s);
+    var exact = null;
+    var hits = [];
+    WORDS.forEach(function (w) {
+      if (t === w.text) exact = w;
+      if (t.indexOf(w.text) >= 0) hits.push(w);
+    });
+    if (exact) return exact;
+    if (hits.length === 1) return hits[0];
+    return hits.filter(function (w) { return w.id === weather; })[0] || null;
+  }
+
+  function setJudge(text, kind) {
+    var el = document.getElementById("judge");
+    el.textContent = text;
+    el.className = "judge" + (kind ? " " + kind : "");
+  }
+
+  function checkWord(raw) {
+    if (finished || locking) return;
+    var hit = whichWord(raw);
+    if (!hit) {
+      setJudge("要說出寒冷、清涼、溫暖或炎熱。", "bad");
+      return;
+    }
+    if (hit.id !== weather) {
+      setJudge("這個情景不是" + hit.text + "。再看看溫度計。", "bad");
+      return;
+    }
+    locking = true;
+    revealed = true;
+    render();
+    var last = step >= ORDER.length - 1;
+    setJudge(last ? "答對了，這是炎熱。四個情景都完成了。" : "答對了，這是" + hit.text + "。下一個情景來了。", "ok");
+    window.setTimeout(function () {
+      revealed = false;
+      document.getElementById("word").value = "";
+      if (last) finished = true;
+      else {
+        step += 1;
+        weather = ORDER[step];
+      }
+      locking = false;
+      render();
+      if (!finished) setJudge("新的情景來了。請再選衫，然後說出氣溫。", "ok");
+    }, 1200);
+  }
+
+  document.getElementById("answer").addEventListener("submit", function (e) {
+    e.preventDefault();
+    checkWord(document.getElementById("word").value);
+  });
+
+  var mic = document.getElementById("mic");
+  var hearing = null;
+  mic.addEventListener("click", function () {
+    var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Rec) {
+      setJudge("這部裝置沒有語音輸入，請打字。", "bad");
+      return;
+    }
+    if (hearing) {
+      try { hearing.stop(); } catch (err) {}
+      return;
+    }
+    var rec = new Rec();
+    hearing = rec;
+    rec.lang = "zh-HK";
+    rec.interimResults = false;
+    rec.maxAlternatives = 5;
+    mic.setAttribute("aria-pressed", "true");
+    mic.textContent = "正在聽…";
+    setJudge("請說：寒冷、清涼、溫暖或炎熱。", "");
+    rec.onresult = function (ev) {
+      var said = "";
+      var alts = ev.results[0];
+      for (var i = 0; i < alts.length; i++) said += alts[i].transcript + " ";
+      document.getElementById("word").value = normWord(alts[0].transcript);
+      checkWord(said);
+    };
+    rec.onerror = function () {
+      setJudge("聽不清楚，請再說一次，或改為打字。", "bad");
+    };
+    rec.onend = function () {
+      hearing = null;
+      mic.setAttribute("aria-pressed", "false");
+      mic.textContent = "用語音說";
+    };
+    try { rec.start(); } catch (err) {
+      hearing = null;
+      mic.setAttribute("aria-pressed", "false");
+      mic.textContent = "用語音說";
+      setJudge("現在不能用語音，請打字。", "bad");
+    }
+  });
+
+  document.getElementById("again").addEventListener("click", function () {
+    step = 0;
+    weather = ORDER[0];
+    revealed = false;
+    finished = false;
+    locking = false;
+    document.getElementById("word").value = "";
+    setJudge("", "");
     render();
   });
+
+  var fullBtn = document.getElementById("fullBtn");
+  function fullOn() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function syncFull() {
+    var on = fullOn();
+    fullBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    fullBtn.textContent = on ? "還原" : "全螢幕";
+  }
+  fullBtn.addEventListener("click", function () {
+    var root = document.documentElement;
+    if (fullOn()) {
+      var exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) exit.call(document);
+    } else {
+      var req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) req.call(root);
+    }
+  });
+  document.addEventListener("fullscreenchange", syncFull);
+  document.addEventListener("webkitfullscreenchange", syncFull);
   document.getElementById("closet").addEventListener("click", function (e) {
     var whoBtn = e.target.closest("button[data-who]");
     if (whoBtn) {
