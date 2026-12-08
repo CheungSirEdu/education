@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8ec8ef">
+<title>放學天氣：風力</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang HK", "PingFang TC", "Heiti TC", "Noto Sans TC", sans-serif;
+    color: #17324a;
+    background: #e7f3fb;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button { font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .app {
+    height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    padding: 8px 12px 4px;
+  }
+  h1 { margin: 0; font-size: clamp(22px, 2.8vw, 34px); line-height: 1.05; }
+  .sub { margin: 2px 0 0; color: #3e6278; font-size: clamp(13px, 1.6vw, 16px); }
+  .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .score { margin: 0; font-weight: 800; font-size: clamp(14px, 1.8vw, 18px); color: #0f6b3c; }
+  .modes { display: flex; gap: 6px; }
+  .modes button, .next, .choice {
+    border: 3px solid #c5d5e0;
+    background: #fff;
+    color: #17324a;
+    border-radius: 16px;
+  }
+  .modes button {
+    min-height: 44px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: clamp(15px, 1.8vw, 18px);
+  }
+  .modes button[aria-selected="true"] { background: #17324a; color: #fff; border-color: #17324a; }
+  .stage { flex: 1 1 auto; min-height: 0; background: #8ecff5; position: relative; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px 2px;
+  }
+  .words { flex: 1; min-width: 0; }
+  .words p { margin: 0; }
+  #line1 { font-size: clamp(18px, 2.4vw, 26px); font-weight: 800; line-height: 1.25; }
+  #line2 { margin-top: 2px; font-size: clamp(15px, 2vw, 22px); line-height: 1.3; color: #24506e; }
+  .status[data-wind="strong"] #line1 { color: #c2410c; }
+  .status[data-wind="storm"] #line1 { color: #c81e1e; }
+  .status[data-wind="light"] #line1, .status[data-wind="mild"] #line1 { color: #0f6b8f; }
+  .next {
+    flex: none;
+    min-height: 52px;
+    padding: 8px 18px;
+    font-weight: 800;
+    font-size: clamp(18px, 2vw, 22px);
+    background: #17324a;
+    color: #fff;
+    border-color: #17324a;
+  }
+  .next[hidden] { display: none; }
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .choice {
+    min-height: 64px;
+    padding: 8px 4px;
+    font-size: clamp(20px, 2.8vw, 30px);
+    font-weight: 800;
+  }
+  .choice[aria-pressed="true"] { color: #fff; }
+  .choice[data-wind="light"][aria-pressed="true"] { background: #1787bd; border-color: #0c5578; }
+  .choice[data-wind="mild"][aria-pressed="true"] { background: #1c9a5e; border-color: #0d6840; }
+  .choice[data-wind="strong"][aria-pressed="true"] { background: #e07a12; border-color: #8a4808; }
+  .choice[data-wind="storm"][aria-pressed="true"] { background: #d21f1f; border-color: #7c0e0e; }
+  .choice.miss { background: #fff1f1; border-color: #d21f1f; color: #9f1239; }
+  .choice:focus-visible, .modes button:focus-visible, .next:focus-visible {
+    outline: 3px solid #123;
+    outline-offset: 2px;
+  }
+  .choice:active { transform: scale(0.98); }
+  @keyframes miss {
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(2px); }
+  }
+  .choice.miss { animation: miss .35s linear; }
+  @media (max-width: 700px) {
+    .head-actions { width: 100%; justify-content: flex-start; }
+    .modes { flex: 1; }
+    .modes button { flex: 1; }
+    .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .status { flex-wrap: wrap; }
+    .next { width: 100%; }
+  }
+  @media (max-height: 520px) {
+    header { padding: 4px 10px 0; }
+    .sub { display: none; }
+    h1 { font-size: 20px; }
+    .status { padding: 4px 10px 0; }
+    #line1 { font-size: 16px; }
+    #line2 { font-size: 14px; }
+    .choices { gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+    .choice { min-height: 48px; font-size: 20px; border-radius: 12px; }
+    .modes button, .next { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .choice.miss { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="titles">
+      <h1>海邊的風力</h1>
+      <p class="sub">二年級　放學天氣　第5課</p>
+    </div>
+    <div class="head-actions">
+      <p class="score" id="score" hidden>答對 0 題</p>
+      <div class="modes" role="tablist" aria-label="玩法">
+        <button type="button" id="modeLook" role="tab" aria-selected="true">自己揀</button>
+        <button type="button" id="modeQuiz" role="tab" aria-selected="false">猜一猜</button>
+      </div>
+    </div>
+  </header>
+  <div class="stage">
+    <canvas id="sea" width="800" height="480" aria-hidden="true"></canvas>
+  </div>
+  <div class="status" id="status" data-wind="light">
+    <div class="words" aria-live="polite">
+      <p id="line1"></p>
+      <p id="line2"></p>
+    </div>
+    <button type="button" class="next" id="next" hidden>下一題</button>
+  </div>
+  <div class="choices" role="group" aria-label="風力">
+    <button type="button" class="choice" data-wind="light">輕微</button>
+    <button type="button" class="choice" data-wind="mild">和緩</button>
+    <button type="button" class="choice" data-wind="strong">強風</button>
+    <button type="button" class="choice" data-wind="storm">暴風</button>
+  </div>
+</div>
+<script>
+const LEVEL = {
+  light: {
+    name: "輕微",
+    amp: 0.012, chop: 0.02, flow: 0.65, wind: 0.16, rain: 0, gloom: 0, sun: 1, waveLen: 0.9,
+    flag: "cross",
+    sky0: [121, 208, 255], sky1: [223, 244, 255],
+    sea0: [22, 112, 160], sea1: [36, 162, 200], sea2: [110, 214, 230],
+    a: "風力輕微，海面風平浪靜。",
+    b: "沙灘升起白旗，旗上有紅色十字。",
+    result: "海面風平浪靜。白旗，上面有紅色十字。"
+  },
+  mild: {
+    name: "和緩",
+    amp: 0.05, chop: 0.24, flow: 1.15, wind: 0.62, rain: 0, gloom: 0.08, sun: 0.9, waveLen: 0.5,
+    flag: "cross",
+    sky0: [104, 192, 242], sky1: [204, 232, 250],
+    sea0: [20, 104, 150], sea1: [32, 148, 186], sea2: [82, 196, 216],
+    a: "風力和緩，海面有少少浪。",
+    b: "沙灘升起白旗，旗上有紅色十字。",
+    result: "海面有少少浪。白旗，上面有紅色十字。"
+  },
+  strong: {
+    name: "強風",
+    amp: 0.165, chop: 0.64, flow: 1.75, wind: 1.45, rain: 0, gloom: 0.48, sun: 0.12, waveLen: 0.4,
+    flag: "red",
+    sky0: [132, 158, 176], sky1: [206, 214, 220],
+    sea0: [16, 78, 112], sea1: [26, 118, 148], sea2: [58, 160, 180],
+    a: "這是強風，海面有大浪。",
+    b: "沙灘升起紅旗。",
+    result: "海面有大浪。沙灘升起紅旗。"
+  },
+  storm: {
+    name: "暴風",
+    amp: 0.34, chop: 0.92, flow: 2.55, wind: 2.6, rain: 1, gloom: 1, sun: 0, waveLen: 0.58,
+    flag: "red",
+    sky0: [40, 52, 64], sky1: [98, 110, 120],
+    sea0: [10, 40, 56], sea1: [16, 64, 80], sea2: [30, 100, 116],
+    a: "這是暴風，海面捲起超級大浪。",
+    b: "沙灘升起紅旗。",
+    result: "海面捲起超級大浪。沙灘升起紅旗。"
+  }
+};
+
+const keys = ["light", "mild", "strong", "storm"];
+const canvas = document.getElementById("sea");
+const ctx = canvas.getContext("2d");
+const line1 = document.getElementById("line1");
+const line2 = document.getElementById("line2");
+const statusEl = document.getElementById("status");
+const scoreEl = document.getElementById("score");
+const nextBtn = document.getElementById("next");
+const modeLook = document.getElementById("modeLook");
+const modeQuiz = document.getElementById("modeQuiz");
+const choiceButtons = [...document.querySelectorAll(".choice")];
+const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+let w = 800, h = 480, dpr = 1;
+let simT = 2.2;
+let shown = "light";
+let mode = "look";
+let quizAnswer = null;
+let quizLocked = false;
+let quizCorrect = 0;
+let flash = 0;
+let bolt = null;
+let nextBoltAt = 7;
+
+const cur = cloneLevel(LEVEL.light);
+const clouds = [
+  { u: 0.12, y: 0.14, s: 1.05, k: 0.22 },
+  { u: 0.38, y: 0.2, s: 1.35, k: 0.14 },
+  { u: 0.62, y: 0.11, s: 0.95, k: 0.28 },
+  { u: 0.84, y: 0.18, s: 1.2, k: 0.18 }
+];
+const gulls = [
+  { u: 0.28, y: 0.2, p: 0.4, s: 1 },
+  { u: 0.52, y: 0.14, p: 1.6, s: 0.85 },
+  { u: 0.74, y: 0.24, p: 2.5, s: 1.1 }
+];
+const drops = Array.from({ length: 120 }, () => ({
+  x: Math.random(), y: Math.random(), z: 0.45 + Math.random()
+}));
+const leaves = Array.from({ length: 14 }, (_, i) => ({
+  u: (i * 0.17) % 1,
+  y: 0.18 + ((i * 37) % 50) / 100,
+  s: 0.7 + (i % 4) * 0.15,
+  spin: i
+}));
+
+function cloneLevel(g) {
+  return {
+    amp: g.amp, chop: g.chop, flow: g.flow, wind: g.wind, rain: g.rain,
+    gloom: g.gloom, sun: g.sun, waveLen: g.waveLen, flag: g.flag,
+    sky0: g.sky0.slice(), sky1: g.sky1.slice(),
+    sea0: g.sea0.slice(), sea1: g.sea1.slice(), sea2: g.sea2.slice()
+  };
+}
+function mix(a, b, k) { return a + (b - a) * k; }
+function mixArr(dst, src, k) {
+  for (let i = 0; i < 3; i++) dst[i] = dst[i] + (src[i] - dst[i]) * k;
+}
+function rgb(c) { return "rgb(" + c.map((n) => Math.round(n)).join(",") + ")"; }
+function shoreY() { return h * (0.785 - cur.gloom * 0.045); }
+
+function snapView() {
+  const g = LEVEL[shown];
+  cur.amp = g.amp; cur.chop = g.chop; cur.flow = g.flow; cur.wind = g.wind;
+  cur.rain = g.rain; cur.gloom = g.gloom; cur.sun = g.sun; cur.waveLen = g.waveLen;
+  cur.flag = g.flag;
+  cur.sky0 = g.sky0.slice(); cur.sky1 = g.sky1.slice();
+  cur.sea0 = g.sea0.slice(); cur.sea1 = g.sea1.slice(); cur.sea2 = g.sea2.slice();
+}
+function easeView(dt) {
+  const g = LEVEL[shown];
+  const k = 1 - Math.exp(-dt * 5.5);
+  cur.amp = mix(cur.amp, g.amp, k);
+  cur.chop = mix(cur.chop, g.chop, k);
+  cur.flow = mix(cur.flow, g.flow, k);
+  cur.wind = mix(cur.wind, g.wind, k);
+  cur.rain = mix(cur.rain, g.rain, k);
+  cur.gloom = mix(cur.gloom, g.gloom, k);
+  cur.sun = mix(cur.sun, g.sun, k);
+  cur.waveLen = mix(cur.waveLen, g.waveLen, k);
+  cur.flag = g.flag;
+  mixArr(cur.sky0, g.sky0, k); mixArr(cur.sky1, g.sky1, k);
+  mixArr(cur.sea0, g.sea0, k); mixArr(cur.sea1, g.sea1, k); mixArr(cur.sea2, g.sea2, k);
+}
+
+function setPressed(key) {
+  choiceButtons.forEach((b) => {
+    const on = b.dataset.wind === key;
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    if (on) b.classList.remove("miss");
+  });
+}
+function clearPressed() {
+  choiceButtons.forEach((b) => {
+    b.setAttribute("aria-pressed", "false");
+    b.classList.remove("miss");
+  });
+}
+function showText(a, b, wind) {
+  line1.textContent = a;
+  line2.textContent = b;
+  if (wind) statusEl.dataset.wind = wind;
+  else statusEl.removeAttribute("data-wind");
+}
+function showLook() {
+  const g = LEVEL[shown];
+  showText(g.a, g.b, shown);
+}
+
+function enterLook() {
+  mode = "look";
+  quizLocked = false;
+  modeLook.setAttribute("aria-selected", "true");
+  modeQuiz.setAttribute("aria-selected", "false");
+  scoreEl.hidden = true;
+  nextBtn.hidden = true;
+  setPressed(shown);
+  showLook();
+}
+function enterQuiz() {
+  mode = "quiz";
+  quizCorrect = 0;
+  modeLook.setAttribute("aria-selected", "false");
+  modeQuiz.setAttribute("aria-selected", "true");
+  scoreEl.hidden = false;
+  scoreEl.textContent = "答對 0 題";
+  newQuestion();
+}
+function newQuestion() {
+  let next = keys[Math.floor(Math.random() * keys.length)];
+  if (next === quizAnswer) next = keys[(keys.indexOf(next) + 1) % keys.length];
+  quizAnswer = next;
+  quizLocked = false;
+  shown = next;
+  snapView();
+  clearPressed();
+  nextBtn.hidden = true;
+  showText("看一看海面和旗。", "這是哪一種風？");
+}
+function choose(key) {
+  if (mode === "look") {
+    shown = key;
+    setPressed(key);
+    showLook();
+    return;
+  }
+  if (quizLocked) return;
+  quizLocked = true;
+  const right = key === quizAnswer;
+  if (right) quizCorrect += 1;
+  setPressed(quizAnswer);
+  if (!right) {
+    const missed = choiceButtons.find((b) => b.dataset.wind === key);
+    if (missed) missed.classList.add("miss");
+  }
+  const g = LEVEL[quizAnswer];
+  showText((right ? "答對了！這是" : "未對。這是") + g.name + "。", g.result, quizAnswer);
+  scoreEl.textContent = "答對 " + quizCorrect + " 題";
+  nextBtn.hidden = false;
+}
+
+choiceButtons.forEach((b) => b.addEventListener("click", () => choose(b.dataset.wind)));
+modeLook.addEventListener("click", enterLook);
+modeQuiz.addEventListener("click", () => { if (mode !== "quiz") enterQuiz(); });
+nextBtn.addEventListener("click", newQuestion);
+window.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  const map = { "1": "light", "2": "mild", "3": "strong", "4": "storm" };
+  if (map[e.key]) choose(map[e.key]);
+});
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  w = Math.max(1, rect.width);
+  h = Math.max(1, rect.height);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+}
+new ResizeObserver(resize).observe(canvas);
+
+function waveY(x, base, amp, length, phase) {
+  const k = (Math.PI * 2) / Math.max(90, length);
+  const t = simT * cur.flow;
+  const s = Math.sin(k * x - t + phase);
+  const power = Math.max(0.34, 1 - cur.chop * 0.62);
+  const shaped = Math.sign(s) * Math.pow(Math.abs(s), power);
+  const s2 = Math.sin(k * 2.1 * x - t * 1.33 + phase * 1.7);
+  return base - shaped * amp - s2 * amp * 0.18;
+}
+function fillWave(base, amp, length, phase, color) {
+  ctx.beginPath();
+  ctx.moveTo(0, h + 2);
+  const steps = Math.ceil(w / 7) + 2;
+  for (let i = 0; i <= steps; i++) {
+    const x = (i / steps) * (w + 16) - 8;
+    ctx.lineTo(x, waveY(x, base, amp, length, phase));
+  }
+  ctx.lineTo(w + 8, h + 2);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+function foamOn(base, amp, length, phase) {
+  if (amp < h * 0.028) return;
+  const step = 9;
+  for (let x = 0; x <= w; x += step) {
+    const y = waveY(x, base, amp, length, phase);
+    const yL = waveY(x - step, base, amp, length, phase);
+    const yR = waveY(x + step, base, amp, length, phase);
+    const crest = y <= yL && y <= yR && y < base - amp * 0.22;
+    if (crest) {
+      const cap = Math.max(5, amp * 0.2);
+      ctx.fillStyle = "rgba(255,255,255,.88)";
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, cap, Math.max(2.5, cap * 0.28), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (cur.chop > 0.45 && y < base - amp * 0.05 && y > base - amp * 0.72 && (x / step) % 3 === 0) {
+      ctx.strokeStyle = "rgba(255,255,255,.62)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 3);
+      ctx.lineTo(x + 16 + cur.chop * 22, y + 4);
+      ctx.stroke();
+    }
+  }
+}
+
+function clothPoint(u, v, poleX, poleTop, flagW, flagH, droopMax) {
+  const flutter =
+    Math.sin(u * 6.1 - simT * (1.2 + cur.wind * 2.5) + v * 2) * (2 + cur.wind * 7) * u +
+    Math.sin(u * 2.4 - simT * (1.8 + cur.wind * 1.3)) * (1 + cur.wind * 2.5) * u;
+  const droop = (1 - Math.min(1, cur.wind / 1.45)) * u * u * Math.min(flagH * 0.7, droopMax);
+  return {
+    x: poleX + u * flagW,
+    y: poleTop + droop + v * flagH + flutter
+  };
+}
+function ribbon(u0, u1, v0, v1, poleX, poleTop, flagW, flagH, droopMax, color) {
+  const steps = 16;
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const u = u0 + (u1 - u0) * (i / steps);
+    const p = clothPoint(u, v0, poleX, poleTop, flagW, flagH, droopMax);
+    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  }
+  for (let i = steps; i >= 0; i--) {
+    const u = u0 + (u1 - u0) * (i / steps);
+    const p = clothPoint(u, v1, poleX, poleTop, flagW, flagH, droopMax);
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+function drawFlag(ground) {
+  const flagH = Math.max(56, Math.min(h * 0.22, w * 0.2));
+  const flagW = flagH * 1.5;
+  const poleX = Math.max(28, w * 0.11);
+  const poleLen = Math.min(ground - 12, Math.max(flagH * 2.05, h * 0.36));
+  const poleTop = ground - poleLen;
+  const droopMax = Math.max(0, ground - poleTop - flagH - 10);
+  ctx.strokeStyle = "rgba(30, 40, 50, .18)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(poleX + 5, ground);
+  ctx.lineTo(poleX + 16, ground);
+  ctx.stroke();
+  ctx.strokeStyle = "#e7eef2";
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(poleX, ground);
+  ctx.lineTo(poleX, poleTop - 6);
+  ctx.stroke();
+  ctx.fillStyle = "#e2b34a";
+  ctx.beginPath();
+  ctx.arc(poleX, poleTop - 8, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  const args = [poleX + 3, poleTop, flagW, flagH, droopMax];
+  ctx.save();
+  ctx.translate(3, 4);
+  ribbon(0, 1, 0, 1, args[0], args[1], args[2], args[3], args[4], "rgba(20,30,40,.13)");
+  ctx.restore();
+  const cloth = cur.flag === "red" ? "#ef1d1d" : "#fffef8";
+  ribbon(0, 1, 0, 1, ...args, cloth);
+  if (cur.flag === "cross") {
+    ribbon(0.4, 0.6, 0.08, 0.92, ...args, "#d40000");
+    ribbon(0.14, 0.86, 0.38, 0.62, ...args, "#d40000");
+  } else {
+    ribbon(0, 1, 0.42, 0.58, ...args, "rgba(140, 0, 0, .28)");
+  }
+  ctx.strokeStyle = cur.flag === "red" ? "#8d1010" : "rgba(50, 70, 85, .55)";
+  ctx.lineWidth = 2;
+  const edge = 12;
+  ctx.beginPath();
+  for (let i = 0; i <= edge; i++) {
+    const p = clothPoint(i / edge, 0, ...args);
+    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  }
+  for (let i = edge; i >= 0; i--) {
+    const p = clothPoint(i / edge, 1, ...args);
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+}
+
+function drawCloud(c) {
+  const x = ((c.u % 1) + 1) % 1 * (w + 180) - 90;
+  const y = c.y * h * (0.85 + cur.gloom * 0.25);
+  const s = c.s * (1 + cur.gloom * 0.45) * Math.min(1.3, w / 700);
+  const shade = Math.round(255 - cur.gloom * 188);
+  ctx.fillStyle = "rgb(" + shade + "," + (shade + 3) + "," + (shade + 8) + ")";
+  const r = 26 * s;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.arc(x + r * 0.95, y + 5, r * 0.78, 0, Math.PI * 2);
+  ctx.arc(x - r * 0.9, y + 7, r * 0.68, 0, Math.PI * 2);
+  ctx.arc(x + r * 0.15, y - r * 0.45, r * 0.72, 0, Math.PI * 2);
+  ctx.fill();
+}
+function drawGull(g) {
+  const x = ((g.u % 1) + 1) % 1 * w;
+  const y = g.y * h * (1 - cur.gloom * 0.15);
+  const sc = g.s * Math.min(1.2, w / 800);
+  const wing = Math.sin(simT * (2.2 + cur.wind) + g.p) * 7 * sc;
+  ctx.strokeStyle = cur.gloom > 0.55 ? "rgba(255,255,255,.92)" : "#24384a";
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - 16 * sc, y + wing);
+  ctx.quadraticCurveTo(x - 7 * sc, y - 7 * sc, x, y);
+  ctx.quadraticCurveTo(x + 7 * sc, y - 7 * sc, x + 16 * sc, y + wing);
+  ctx.stroke();
+}
+function drawPalm(x, ground) {
+  const sc = Math.min(1, h / 430, w / 520);
+  const bend = Math.sin(simT * (0.7 + cur.wind * 0.7)) * (2 + cur.wind * 6) * sc + cur.wind * 12 * sc;
+  const topX = x + bend;
+  const topY = ground - 92 * sc;
+  ctx.strokeStyle = "#8b552e";
+  ctx.lineWidth = 8 * sc;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, ground);
+  ctx.quadraticCurveTo(x + bend * 0.4, ground - 50 * sc, topX, topY);
+  ctx.stroke();
+  ctx.fillStyle = "#2f8a44";
+  ctx.beginPath();
+  ctx.arc(topX, topY + 2 * sc, 8 * sc, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI * 0.95 + i * (Math.PI * 0.9 / 6);
+    const len = (36 + (i % 2) * 8) * sc;
+    const push = cur.wind * 0.38;
+    ctx.strokeStyle = i % 2 ? "#2e8a44" : "#49b15f";
+    ctx.lineWidth = 3 * sc;
+    ctx.beginPath();
+    ctx.moveTo(topX, topY);
+    ctx.quadraticCurveTo(
+      topX + Math.cos(a) * len * 0.5,
+      topY + Math.sin(a) * len * 0.35 + 8 * sc,
+      topX + Math.cos(a + push) * len,
+      topY + Math.sin(a) * len * 0.55
+    );
+    ctx.stroke();
+  }
+}
+function drawUmbrella(x, ground) {
+  const sc = Math.min(1, h / 430, w / 520);
+  const lean = Math.min(1.15, cur.wind * 0.46);
+  const height = 70 * sc;
+  const topX = x + Math.sin(lean) * height;
+  const topY = ground - Math.cos(lean) * height * (cur.wind > 1.9 ? 0.72 : 1);
+  ctx.strokeStyle = "#f2efe6";
+  ctx.lineWidth = 3.5 * sc;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, ground);
+  ctx.lineTo(topX, topY);
+  ctx.stroke();
+  const span = 48 * sc;
+  const flip = cur.wind > 1.85 ? 1 : -1;
+  function canopy(color, inset) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(topX - span + inset, topY + flip * (8 * sc));
+    ctx.quadraticCurveTo(topX, topY + flip * (28 * sc), topX + span - inset, topY + flip * (6 * sc));
+    ctx.lineTo(topX, topY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  canopy("#f08a32", 0);
+  canopy("#fff4e4", span * 0.42);
+  ctx.strokeStyle = "rgba(120, 50, 20, .35)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(topX - span, topY + flip * (8 * sc));
+  ctx.quadraticCurveTo(topX, topY + flip * (28 * sc), topX + span, topY + flip * (6 * sc));
+  ctx.stroke();
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, rgb(cur.sky0));
+  sky.addColorStop(0.62, rgb(cur.sky1));
+  sky.addColorStop(1, rgb(cur.sky1));
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  if (cur.sun > 0.04) {
+    const sx = w * 0.8, sy = h * 0.15, rad = Math.min(w, h) * 0.07;
+    const glow = ctx.createRadialGradient(sx, sy, rad * 0.2, sx, sy, rad * 2.6);
+    glow.addColorStop(0, "rgba(255, 230, 150, " + (0.95 * cur.sun) + ")");
+    glow.addColorStop(1, "rgba(255, 230, 150, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(sx, sy, rad * 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 206, 84, " + cur.sun + ")";
+    ctx.beginPath();
+    ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  clouds.forEach(drawCloud);
+
+  if (cur.wind > 0.35) {
+    const n = Math.round(4 + cur.wind * 7);
+    ctx.strokeStyle = "rgba(255,255,255," + Math.min(0.55, 0.12 + cur.wind * 0.12) + ")";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < n; i++) {
+      const y = (i * 53 + simT * (30 + cur.wind * 40)) % (h * 0.5);
+      const x = ((i * 173 + simT * (80 + cur.wind * 140)) % (w + 120)) - 60;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 12 + cur.wind * 26, y + 1);
+      ctx.stroke();
+    }
+  }
+
+  const horizon = h * 0.57;
+  const length = Math.max(120, cur.waveLen * w);
+  const amp = cur.amp * h;
+  fillWave(horizon, amp * 0.4, length * 1.35, 0.4, rgb(cur.sea0));
+  fillWave(horizon + h * 0.065, amp * 0.68, length * 1.05, 1.8, rgb(cur.sea1));
+  foamOn(horizon + h * 0.065, amp * 0.68, length * 1.05, 1.8);
+  const shore = shoreY();
+  fillWave(shore - h * 0.01, amp, length * 0.92, 3.1, rgb(cur.sea2));
+  foamOn(shore - h * 0.01, amp, length * 0.92, 3.1);
+
+  ctx.beginPath();
+  ctx.moveTo(0, h + 2);
+  const sandAmp = 2 + cur.wind * 3.2;
+  for (let x = 0; x <= w; x += 12) {
+    ctx.lineTo(x, shore + Math.sin(x * 0.02 + simT * cur.flow * 0.8) * sandAmp);
+  }
+  ctx.lineTo(w, h + 2);
+  ctx.closePath();
+  const sand = ctx.createLinearGradient(0, shore, 0, h);
+  const wet = cur.gloom;
+  sand.addColorStop(0, wet > 0.5 ? "#cbb892" : "#f6e2b6");
+  sand.addColorStop(0.22, wet > 0.5 ? "#b89a6c" : "#e8cb90");
+  sand.addColorStop(1, wet > 0.5 ? "#a88858" : "#e2bc78");
+  ctx.fillStyle = sand;
+  ctx.fill();
+
+  if (cur.amp > 0.04) {
+    ctx.strokeStyle = "rgba(255,255,255,.55)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 10) {
+      const y = shore + Math.sin(x * 0.03 + simT * 2) * (2 + cur.wind);
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  if (w > 320 && h > 180) {
+    drawUmbrella(Math.min(w * 0.66, w - 86), shore + h * 0.055);
+    drawPalm(Math.min(w * 0.82, w - 52), shore + h * 0.07);
+  }
+  drawFlag(shore + Math.min(28, h * 0.06));
+
+  gulls.forEach(drawGull);
+
+  if (cur.wind > 0.45) {
+    leaves.forEach((leaf, i) => {
+      if (cur.wind < 1 && i > 6) return;
+      const x = ((leaf.u + simT * (0.03 + cur.wind * 0.06)) % 1) * w;
+      const y = leaf.y * h + Math.sin(simT * 3 + leaf.spin) * 8;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(simT * (1 + cur.wind) + leaf.spin);
+      ctx.fillStyle = i % 2 ? "#3aaa58" : "#e2b84a";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5 * leaf.s, 2.4 * leaf.s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  if (cur.rain > 0.03) {
+    ctx.strokeStyle = "rgba(230, 240, 245, " + (0.35 + cur.rain * 0.4) + ")";
+    ctx.lineWidth = 1.6;
+    drops.forEach((d) => {
+      const x = d.x * w;
+      const y = d.y * h;
+      const len = (12 + d.z * 16) * (0.6 + cur.rain * 0.6);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + cur.wind * 4, y + len);
+      ctx.stroke();
+    });
+  }
+
+  if (flash > 0.02) {
+    ctx.fillStyle = "rgba(255,255,255," + (flash * 0.38) + ")";
+    ctx.fillRect(0, 0, w, h);
+    if (bolt) {
+      ctx.strokeStyle = "rgba(255,255,255," + Math.min(1, flash * 1.4) + ")";
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      bolt.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+      ctx.stroke();
+    }
+  }
+}
+
+function tick(dt) {
+  const speed = motionQuery.matches ? 0.35 : 1;
+  simT += dt * speed;
+  easeView(dt);
+  const drift = dt * (0.008 + cur.wind * 0.02) * speed;
+  clouds.forEach((c) => { c.u += drift * c.k * 3; });
+  gulls.forEach((g) => { g.u += dt * (0.025 + cur.wind * 0.05) * speed; });
+  if (cur.rain > 0.02) {
+    drops.forEach((d) => {
+      d.y += dt * (0.45 + d.z * 0.55) * (0.4 + cur.rain);
+      d.x += dt * 0.05 * cur.wind;
+      if (d.y > 1.05) { d.y = -0.08; d.x = Math.random(); }
+      if (d.x > 1.15) d.x = -0.05;
+    });
+  }
+  if (!motionQuery.matches && cur.gloom > 0.72) {
+    if (simT > nextBoltAt) {
+      flash = 1;
+      const x0 = w * (0.3 + Math.random() * 0.45);
+      bolt = [{ x: x0, y: h * 0.06 }];
+      let x = x0, y = h * 0.06;
+      for (let i = 0; i < 5; i++) {
+        x += (Math.random() - 0.45) * 36;
+        y += h * 0.045;
+        bolt.push({ x, y });
+      }
+      nextBoltAt = simT + 5 + Math.random() * 4;
+    }
+  } else {
+    bolt = null;
+  }
+  if (flash > 0) flash = Math.max(0, flash - dt * 2.4);
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (w < 2 || h < 2) resize();
+  tick(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+const opened = (location.hash || "").replace("#", "");
+if (opened === "quiz") enterQuiz();
+else {
+  if (LEVEL[opened]) shown = opened;
+  snapView();
+  setPressed(shown);
+  showLook();
+}
+resize();
+draw();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
