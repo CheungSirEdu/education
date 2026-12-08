@@ -54,6 +54,32 @@
     font-size: clamp(15px, 1.8vw, 18px);
   }
   .modes button[aria-selected="true"] { background: #17324a; color: #fff; border-color: #17324a; }
+  .full {
+    position: fixed;
+    z-index: 40;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    min-height: 44px;
+    padding: 6px 14px;
+    border: 3px solid #17324a;
+    border-radius: 999px;
+    background: #fff;
+    color: #17324a;
+    font-weight: 800;
+    font-size: clamp(15px, 1.8vw, 18px);
+    box-shadow: 0 4px 14px rgba(23, 50, 74, .14);
+  }
+  .full[aria-pressed="true"] { background: #17324a; color: #fff; }
+  header { padding-right: 116px; }
+  html.fill-screen, html.fill-screen body { height: 100%; overflow: hidden; }
+  html.fill-screen .app {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+  }
   .stage { flex: 1 1 auto; min-height: 0; background: #8ecff5; position: relative; }
   canvas { width: 100%; height: 100%; display: block; }
   .status {
@@ -136,7 +162,7 @@
   .choice[data-wind="strong"][aria-pressed="true"] { background: #e07a12; border-color: #8a4808; }
   .choice[data-wind="storm"][aria-pressed="true"] { background: #d21f1f; border-color: #7c0e0e; }
   .choice.miss { background: #fff1f1; border-color: #d21f1f; color: #9f1239; }
-  .choice:focus-visible, .modes button:focus-visible, .next:focus-visible, .answer button:focus-visible, .answer input:focus-visible {
+  .choice:focus-visible, .modes button:focus-visible, .next:focus-visible, .full:focus-visible, .answer button:focus-visible, .answer input:focus-visible {
     outline: 3px solid #123;
     outline-offset: 2px;
   }
@@ -149,6 +175,8 @@
   }
   .choice.miss { animation: miss .35s linear; }
   @media (max-width: 700px) {
+    header { padding-right: 12px; }
+    .titles { padding-right: 108px; }
     .head-actions { width: 100%; justify-content: flex-start; }
     .modes { flex: 1; }
     .modes button { flex: 1; }
@@ -168,7 +196,8 @@
     #line2 { font-size: 14px; }
     .choices { gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
     .choice { min-height: 48px; font-size: 20px; border-radius: 12px; }
-    .modes button, .next { min-height: 44px; }
+    .modes button, .next, .full { min-height: 44px; }
+    header { padding-right: 104px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .choice.miss { animation: none; }
@@ -176,6 +205,7 @@
 </style>
 </head>
 <body>
+<button type="button" class="full" id="fullBtn" aria-pressed="false">全螢幕</button>
 <div class="app">
   <header>
     <div class="titles">
@@ -591,6 +621,39 @@ answerForm.addEventListener("submit", (e) => {
   answerWith(answerText.value);
 });
 micBtn.addEventListener("click", startMic);
+const fullBtn = document.getElementById("fullBtn");
+function fullOn() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function syncFull() {
+  const on = fullOn() || document.documentElement.classList.contains("fill-screen");
+  fullBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  fullBtn.textContent = on ? "還原" : "全螢幕";
+}
+async function toggleFull() {
+  const root = document.documentElement;
+  if (fullOn() || root.classList.contains("fill-screen")) {
+    root.classList.remove("fill-screen");
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (fullOn() && exit) {
+      try { await exit.call(document); } catch (e) {}
+    }
+    syncFull();
+    return;
+  }
+  const req = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (req) {
+    try {
+      const pending = req.call(root);
+      if (pending && pending.then) await pending;
+    } catch (e) {}
+  }
+  if (!fullOn()) root.classList.add("fill-screen");
+  syncFull();
+}
+fullBtn.addEventListener("click", toggleFull);
+document.addEventListener("fullscreenchange", syncFull);
+document.addEventListener("webkitfullscreenchange", syncFull);
 window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   if (e.target && (e.target.closest && e.target.closest("input, textarea"))) return;
