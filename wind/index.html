@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#8ec8ef">
 <title>風力</title>
 <style>
@@ -86,6 +86,44 @@
     gap: 8px;
     padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
   }
+  .answer {
+    display: none;
+    gap: 8px;
+    align-items: stretch;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  body.quiz .choices { display: none; }
+  body.quiz .answer { display: flex; }
+  .answer input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 56px;
+    border: 3px solid #c5d5e0;
+    border-radius: 16px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: clamp(18px, 2.4vw, 26px);
+    font-weight: 800;
+    color: #17324a;
+    background: #fff;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .answer button {
+    flex: none;
+    min-height: 56px;
+    min-width: 96px;
+    padding: 8px 14px;
+    border: 3px solid #c5d5e0;
+    border-radius: 16px;
+    background: #fff;
+    color: #17324a;
+    font-weight: 800;
+    font-size: clamp(18px, 2vw, 22px);
+  }
+  .answer .send { background: #17324a; color: #fff; border-color: #17324a; }
+  .answer .mic.on { background: #d21f1f; color: #fff; border-color: #7c0e0e; }
+  .answer button:disabled, .answer input:disabled { opacity: 0.55; }
   .choice {
     min-height: 64px;
     padding: 8px 4px;
@@ -98,7 +136,7 @@
   .choice[data-wind="strong"][aria-pressed="true"] { background: #e07a12; border-color: #8a4808; }
   .choice[data-wind="storm"][aria-pressed="true"] { background: #d21f1f; border-color: #7c0e0e; }
   .choice.miss { background: #fff1f1; border-color: #d21f1f; color: #9f1239; }
-  .choice:focus-visible, .modes button:focus-visible, .next:focus-visible {
+  .choice:focus-visible, .modes button:focus-visible, .next:focus-visible, .answer button:focus-visible, .answer input:focus-visible {
     outline: 3px solid #123;
     outline-offset: 2px;
   }
@@ -115,6 +153,9 @@
     .modes { flex: 1; }
     .modes button { flex: 1; }
     .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .answer { flex-wrap: wrap; }
+    .answer input { flex: 1 1 100%; }
+    .answer button { flex: 1; }
     .status { flex-wrap: wrap; }
     .next { width: 100%; }
   }
@@ -165,6 +206,11 @@
     <button type="button" class="choice" data-wind="strong">強風</button>
     <button type="button" class="choice" data-wind="storm">暴風</button>
   </div>
+  <form class="answer" id="answer">
+    <input id="answerText" type="text" inputmode="text" autocomplete="off" enterkeyhint="done" placeholder="輸入：輕微、和緩、強風、暴風" aria-label="用文字答風力">
+    <button type="submit" class="send">文字答</button>
+    <button type="button" class="mic" id="mic">語音答</button>
+  </form>
 </div>
 <script>
 const LEVEL = {
@@ -221,6 +267,15 @@ const nextBtn = document.getElementById("next");
 const modeLook = document.getElementById("modeLook");
 const modeQuiz = document.getElementById("modeQuiz");
 const choiceButtons = [...document.querySelectorAll(".choice")];
+const answerForm = document.getElementById("answer");
+const answerText = document.getElementById("answerText");
+const micBtn = document.getElementById("mic");
+const WIND_WORDS = [
+  ["storm", ["暴風", "暴风"]],
+  ["strong", ["強風", "强風", "强风", "強风"]],
+  ["mild", ["和緩", "和缓", "和暖"]],
+  ["light", ["輕微", "轻微"]]
+];
 const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let w = 800, h = 480, dpr = 1;
@@ -231,6 +286,7 @@ let mode = "look";
 let quizAnswer = null;
 let quizLocked = false;
 let quizCorrect = 0;
+let quizToken = 0;
 let flash = 0;
 let bolt = null;
 let nextBoltAt = 7;
@@ -370,9 +426,25 @@ function showLook() {
   showText(g.a, g.b, shown);
 }
 
+function stopMic() {
+  if (rec) {
+    try { rec.onresult = null; rec.onend = null; rec.stop(); } catch (e) {}
+  }
+  listening = false;
+  micBtn.classList.remove("on");
+  micBtn.textContent = "語音答";
+}
+function setAnswerEnabled(on) {
+  answerText.disabled = !on;
+  answerForm.querySelector(".send").disabled = !on;
+  micBtn.disabled = !on;
+}
 function enterLook() {
   mode = "look";
   quizLocked = false;
+  quizToken += 1;
+  stopMic();
+  document.body.classList.remove("quiz");
   modeLook.setAttribute("aria-selected", "true");
   modeQuiz.setAttribute("aria-selected", "false");
   scoreEl.hidden = true;
@@ -383,6 +455,7 @@ function enterLook() {
 function enterQuiz() {
   mode = "quiz";
   quizCorrect = 0;
+  document.body.classList.add("quiz");
   modeLook.setAttribute("aria-selected", "false");
   modeQuiz.setAttribute("aria-selected", "true");
   scoreEl.hidden = false;
@@ -390,15 +463,60 @@ function enterQuiz() {
   newQuestion();
 }
 function newQuestion() {
+  quizToken += 1;
   let next = keys[Math.floor(Math.random() * keys.length)];
   if (next === quizAnswer) next = keys[(keys.indexOf(next) + 1) % keys.length];
   quizAnswer = next;
   quizLocked = false;
+  stopMic();
+  answerText.value = "";
+  setAnswerEnabled(true);
   shown = next;
   snapView();
   clearPressed();
   nextBtn.hidden = true;
-  showText("看一看海面和旗。", "這是哪一種風？");
+  showText("看一看海面和旗。", "用語音或文字，說出輕微、和緩、強風或暴風。");
+}
+function heardKey(text) {
+  const s = String(text || "").replace(/\s/g, "");
+  let best = null;
+  let at = -1;
+  WIND_WORDS.forEach(([key, words]) => {
+    words.forEach((word) => {
+      const i = s.lastIndexOf(word);
+      if (i > at) { at = i; best = key; }
+    });
+  });
+  return best;
+}
+function answerWith(text) {
+  if (mode !== "quiz" || quizLocked) return;
+  markQuiz(heardKey(text));
+}
+function markQuiz(key) {
+  if (mode !== "quiz" || quizLocked) return;
+  if (!key) {
+    showText("要說出輕微、和緩、強風或暴風。", "看一看海面和旗，再試一次。");
+    return;
+  }
+  if (key !== quizAnswer) {
+    showText("這不是" + LEVEL[key].name + "。", "再看一看海面和旗。");
+    return;
+  }
+  quizLocked = true;
+  quizCorrect += 1;
+  setPressed(quizAnswer);
+  const g = LEVEL[quizAnswer];
+  showText("答對了！這是" + g.name + "。", g.result, quizAnswer);
+  scoreEl.textContent = "答對 " + quizCorrect + " 題";
+  nextBtn.hidden = false;
+  stopMic();
+  setAnswerEnabled(false);
+  const token = quizToken;
+  window.setTimeout(() => {
+    if (token !== quizToken || mode !== "quiz") return;
+    newQuestion();
+  }, 1800);
 }
 function choose(key) {
   if (mode === "look") {
@@ -408,27 +526,75 @@ function choose(key) {
     showLook();
     return;
   }
-  if (quizLocked) return;
-  quizLocked = true;
-  const right = key === quizAnswer;
-  if (right) quizCorrect += 1;
-  setPressed(quizAnswer);
-  if (!right) {
-    const missed = choiceButtons.find((b) => b.dataset.wind === key);
-    if (missed) missed.classList.add("miss");
-  }
-  const g = LEVEL[quizAnswer];
-  showText((right ? "答對了！這是" : "未對。這是") + g.name + "。", g.result, quizAnswer);
-  scoreEl.textContent = "答對 " + quizCorrect + " 題";
-  nextBtn.hidden = false;
+  markQuiz(key);
 }
 
+let rec = null;
+let listening = false;
+function startMic() {
+  if (mode !== "quiz" || quizLocked) return;
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Rec) {
+    showText("這部裝置未開到語音。", "請在空格打字：輕微、和緩、強風或暴風。");
+    answerText.focus();
+    return;
+  }
+  if (listening && rec) { stopMic(); return; }
+  rec = new Rec();
+  rec.lang = "zh-HK";
+  rec.interimResults = true;
+  rec.maxAlternatives = 5;
+  rec.continuous = false;
+  let said = "";
+  let sent = false;
+  const take = (text) => {
+    if (sent || mode !== "quiz" || quizLocked) return;
+    sent = true;
+    answerWith(text);
+  };
+  rec.onstart = () => {
+    listening = true;
+    micBtn.classList.add("on");
+    micBtn.textContent = "聽緊…";
+  };
+  rec.onerror = (e) => {
+    if (e.error === "not-allowed") showText("未准許使用麥克風。", "請在空格打字作答。");
+    else if (e.error !== "aborted" && e.error !== "no-speech") showText("語音聽不到。", "請再試，或打字作答。");
+  };
+  rec.onresult = (ev) => {
+    const alts = [];
+    said = "";
+    for (let i = 0; i < ev.results.length; i++) {
+      said += ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) {
+        for (let j = 0; j < ev.results[i].length; j++) alts.push(ev.results[i][j].transcript);
+      }
+    }
+    answerText.value = said;
+    if (alts.length) take(alts.join(" "));
+  };
+  rec.onend = () => {
+    listening = false;
+    micBtn.classList.remove("on");
+    micBtn.textContent = "語音答";
+    if (!sent && said) take(said);
+  };
+  try { rec.start(); }
+  catch (e) { showText("語音開不到。", "請打字作答。"); }
+}
 choiceButtons.forEach((b) => b.addEventListener("click", () => choose(b.dataset.wind)));
 modeLook.addEventListener("click", enterLook);
 modeQuiz.addEventListener("click", () => { if (mode !== "quiz") enterQuiz(); });
 nextBtn.addEventListener("click", newQuestion);
+answerForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  answerWith(answerText.value);
+});
+micBtn.addEventListener("click", startMic);
 window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
+  if (e.target && (e.target.closest && e.target.closest("input, textarea"))) return;
+  if (mode === "quiz") return;
   const map = { "1": "light", "2": "mild", "3": "strong", "4": "storm" };
   if (map[e.key]) choose(map[e.key]);
 });
@@ -442,6 +608,17 @@ function resize() {
   canvas.height = Math.round(h * dpr);
 }
 new ResizeObserver(resize).observe(canvas);
+if (window.visualViewport) {
+  const appEl = document.querySelector(".app");
+  const fitKeyboard = () => {
+    const vv = window.visualViewport;
+    appEl.style.height = Math.round(vv.height) + "px";
+    appEl.style.transform = vv.offsetTop ? "translateY(" + Math.round(vv.offsetTop) + "px)" : "";
+  };
+  visualViewport.addEventListener("resize", fitKeyboard);
+  visualViewport.addEventListener("scroll", fitKeyboard);
+  fitKeyboard();
+}
 
 function waveY(x, base, amp, length, phase) {
   const k = (Math.PI * 2) / Math.max(90, length);
