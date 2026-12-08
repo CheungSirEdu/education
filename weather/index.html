@@ -131,6 +131,7 @@
   .opt { display: inline-flex; align-items: center; gap: 8px; }
   .swatch { width: 18px; height: 18px; border-radius: 6px; border: 2px solid rgba(42, 33, 24, .35); flex: none; }
   .skin { fill: #f6c9a8; }
+  .base-piece.hide { display: none; }
   .limb { fill: none; stroke: #f6c9a8; stroke-linecap: round; }
   .mood-toohot .limb { stroke: #f0a08a; }
   .mood-hot .limb { stroke: #f6b89a; }
@@ -284,19 +285,93 @@
           </g>
           <ellipse class="skin" cx="198" cy="150" rx="10" ry="14" fill="#f6c9a8" stroke="#3a2a22" stroke-width="3"/>
           <ellipse class="skin" cx="262" cy="150" rx="10" ry="14" fill="#f6c9a8" stroke="#3a2a22" stroke-width="3"/>
-          <path d="M202 216 C168 218 155 265 162 320" fill="none" stroke="#3a2a22" stroke-width="26" stroke-linecap="round"/><path class="limb" d="M202 216 C168 218 155 265 162 320" fill="none" stroke-width="20" stroke-linecap="round"/><path d="M258 216 C292 218 305 265 298 320" fill="none" stroke="#3a2a22" stroke-width="26" stroke-linecap="round"/><path class="limb" d="M258 216 C292 218 305 265 298 320" fill="none" stroke-width="20" stroke-linecap="round"/><path d="M204 248 L204 332" fill="none" stroke="#3a2a22" stroke-width="30" stroke-linecap="round"/><path class="limb" d="M204 248 L204 332" fill="none" stroke-width="24" stroke-linecap="round"/><path d="M256 248 L256 332" fill="none" stroke="#3a2a22" stroke-width="30" stroke-linecap="round"/><path class="limb" d="M256 248 L256 332" fill="none" stroke-width="24" stroke-linecap="round"/><ellipse class="skin" cx="204" cy="344" rx="16" ry="11" stroke="#3a2a22" stroke-width="3"/><ellipse class="skin" cx="256" cy="344" rx="16" ry="11" stroke="#3a2a22" stroke-width="3"/><rect class="skin" x="216" y="190" width="28" height="30" rx="10" stroke="#3a2a22" stroke-width="3"/><path d="M200 212 H260 V246 Q262 260 246 262 H214 Q198 260 198 246 Z" class="skin" fill="#f6c9a8" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
-          <g class="base"><path d="M188 214 C186 198 206 192 216 202 Q230 214 244 202 C254 192 274 198 272 214 L270 248 Q268 262 248 264 H212 Q192 262 190 248 Z" fill="#1a1a1a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/><path d="M180 248 H280 L272 260 V306 H239 V274 H221 V306 H188 V260 Z" fill="#1a1a1a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
-          <g id="wear-vest" class="wear"><path d="M180 210 C178 194 204 186 216 196 Q230 210 244 196 C256 186 282 194 280 210 L278 250 Q276 266 250 268 H210 Q184 266 182 250 Z" fill="#f2c14e" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
-          <g id="wear-tee" class="wear"><path d="M202 216 C188 217 178 226 171 240" fill="none" stroke="#3a2a22" stroke-width="40" stroke-linecap="butt"/><path d="M202 216 C188 217 178 226 171 240" fill="none" stroke="#3b82f6" stroke-width="34" stroke-linecap="butt"/><path d="M258 216 C272 217 282 226 289 240" fill="none" stroke="#3a2a22" stroke-width="40" stroke-linecap="butt"/><path d="M258 216 C272 217 282 226 289 240" fill="none" stroke="#3b82f6" stroke-width="34" stroke-linecap="butt"/><path d="M180 210 C178 194 204 186 216 196 Q230 210 244 196 C256 186 282 194 280 210 L278 250 Q276 266 250 268 H210 Q184 266 182 250 Z" fill="#3b82f6" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
-          <g id="wear-long" class="wear"><path d="M202 216 C173 218 159 252 160 297" fill="none" stroke="#3a2a22" stroke-width="40" stroke-linecap="butt"/><path d="M202 216 C173 218 159 252 160 297" fill="none" stroke="#1f8a5b" stroke-width="34" stroke-linecap="butt"/><path d="M258 216 C287 218 301 252 300 297" fill="none" stroke="#3a2a22" stroke-width="40" stroke-linecap="butt"/><path d="M258 216 C287 218 301 252 300 297" fill="none" stroke="#1f8a5b" stroke-width="34" stroke-linecap="butt"/><path d="M180 210 C178 194 204 186 216 196 Q230 210 244 196 C256 186 282 194 280 210 L278 250 Q276 266 250 268 H210 Q184 266 182 250 Z" fill="#1f8a5b" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
-          <g id="wear-shorts" class="wear"><path d="M174 244 H286 L278 256 V324 H236 V270 H224 V324 H182 V256 Z" fill="#2f5d34" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
-          <g id="wear-skirt" class="wear"><path d="M188 244 H272 L280 318 H180 Z" fill="#e56b93" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
-          <g id="wear-pants" class="wear"><path d="M174 242 H286 L278 254 V342 H236 V268 H224 V342 H182 V254 Z" fill="#243e73" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
-          <g id="wear-light" class="wear"><path d="M202 216 C173 218 159 252 160 297" fill="none" stroke="#3a2a22" stroke-width="44" stroke-linecap="butt"/><path d="M202 216 C173 218 159 252 160 297" fill="none" stroke="#9ccc65" stroke-width="38" stroke-linecap="butt"/><path d="M258 216 C287 218 301 252 300 297" fill="none" stroke="#3a2a22" stroke-width="44" stroke-linecap="butt"/><path d="M258 216 C287 218 301 252 300 297" fill="none" stroke="#9ccc65" stroke-width="38" stroke-linecap="butt"/><path d="M172 198 H226 V296 H172 Z" fill="#9ccc65" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/><path d="M234 198 H288 V296 H234 Z" fill="#9ccc65" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
-          <g id="wear-thick" class="wear"><path d="M202 216 C168 218 155 265 162 320" fill="none" stroke="#3a2a22" stroke-width="46" stroke-linecap="round"/><path d="M202 216 C168 218 155 265 162 320" fill="none" stroke="#d64550" stroke-width="40" stroke-linecap="round"/><path d="M258 216 C292 218 305 265 298 320" fill="none" stroke="#3a2a22" stroke-width="46" stroke-linecap="round"/><path d="M258 216 C292 218 305 265 298 320" fill="none" stroke="#d64550" stroke-width="40" stroke-linecap="round"/><path d="M168 190 H292 L298 248 L286 312 H174 L162 248 Z" fill="#d64550" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/><path d="M206 190 H254 V206 H206 Z" fill="#b4323c" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
-          <g id="wear-sandals" class="wear"><ellipse cx="204" cy="352" rx="22" ry="8" fill="#c68642" stroke="#3a2a22" stroke-width="3"/><ellipse cx="256" cy="352" rx="22" ry="8" fill="#c68642" stroke="#3a2a22" stroke-width="3"/><path d="M190 336 H218 M242 336 H270" fill="none" stroke="#6b4423" stroke-width="4" stroke-linecap="round"/></g>
-          <g id="wear-sneakers" class="wear"><path d="M182 328 H230 V344 C234 362 210 364 198 352 C176 340 174 332 182 328 Z" fill="#f7f7f7" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/><path d="M230 328 H278 V344 C282 362 258 364 246 352 C224 340 222 332 230 328 Z" fill="#f7f7f7" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/><path d="M188 338 H224 M236 338 H272" fill="none" stroke="#3b82f6" stroke-width="4"/></g>
-          <g id="wear-boots" class="wear"><path d="M176 296 H234 V342 C240 364 210 366 196 352 C170 338 166 318 176 304 Z" fill="#6b4423" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/><path d="M226 296 H284 V342 C290 364 260 366 246 352 C220 338 216 318 226 304 Z" fill="#6b4423" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/></g>
+          <path class="skin" d="M200 214 C184 220 164 256 162 290 C170 304 190 302 190 286 C196 250 206 228 214 218 Z" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+          <path class="skin" d="M260 214 C276 220 296 256 298 290 C290 304 270 302 270 286 C264 250 254 228 246 218 Z" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+          <path class="skin" d="M208 258 L200 334 C198 348 224 350 226 334 L228 266 Z" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+          <path class="skin" d="M252 258 L260 334 C262 348 236 350 234 334 L232 266 Z" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+          <ellipse class="skin" cx="210" cy="346" rx="16" ry="10" stroke="#3a2a22" stroke-width="3"/>
+          <ellipse class="skin" cx="250" cy="346" rx="16" ry="10" stroke="#3a2a22" stroke-width="3"/>
+          <rect class="skin" x="216" y="192" width="28" height="26" rx="10" stroke="#3a2a22" stroke-width="3"/>
+          <path class="skin" d="M204 210 H256 V256 Q230 268 204 256 Z" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+          <g id="base-bottom" class="base-piece">
+            <path d="M196 254 H264 L260 272 L258 338 H236 L234 292 H226 L224 338 H202 L200 272 Z" fill="#1a1a1a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M200 254 H260 V266 H200 Z" fill="#2c2c2c" stroke="#3a2a22" stroke-width="2"/>
+          </g>
+          <g id="base-top" class="base-piece">
+            <path d="M210 212 C190 220 172 250 164 286 L182 298 C190 260 204 230 220 218 Z" fill="#1a1a1a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M250 212 C270 220 288 250 296 286 L278 298 C270 260 256 230 240 218 Z" fill="#1a1a1a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M196 208 C194 198 212 194 222 202 Q230 214 238 202 C248 194 266 198 264 208 L260 274 Q230 284 200 274 Z" fill="#1a1a1a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M216 206 Q230 222 244 206" fill="none" stroke="#6a6a6a" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <g id="wear-shorts" class="wear">
+            <path d="M196 254 H264 L258 270 L254 316 H234 L230 280 H226 L222 316 H206 L202 270 Z" fill="#7a4ea2" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M200 254 H260 V266 H200 Z" fill="#643d88" stroke="#3a2a22" stroke-width="2"/>
+          </g>
+          <g id="wear-skirt" class="wear">
+            <path d="M198 256 H262 L278 326 Q230 338 182 326 Z" fill="#e56b93" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M202 256 H258 V268 H202 Z" fill="#d45680" stroke="#3a2a22" stroke-width="2"/>
+          </g>
+          <g id="wear-pants" class="wear">
+            <path d="M196 254 H264 L260 272 L258 338 H236 L234 292 H226 L224 338 H202 L200 272 Z" fill="#c4844a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M200 254 H260 V266 H200 Z" fill="#a86a32" stroke="#3a2a22" stroke-width="2"/>
+          </g>
+          <g id="wear-vest" class="wear">
+            <path d="M214 206 L206 232 H214 L210 270 Q230 278 250 270 L246 232 H254 L246 206 Q230 218 214 206 Z" fill="#f0c14e" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M218 228 L244 268" stroke="#e0a020" stroke-width="7" stroke-linecap="round"/>
+          </g>
+          <g id="wear-tee" class="wear">
+            <path d="M208 214 C192 222 178 242 174 256 L192 266 C198 246 210 228 220 218 Z" fill="#3aaa4a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M252 214 C268 222 282 242 286 256 L268 266 C262 246 250 228 240 218 Z" fill="#3aaa4a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M196 208 C194 198 212 194 222 202 Q230 214 238 202 C248 194 266 198 264 208 L260 274 Q230 284 200 274 Z" fill="#3aaa4a" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M208 236 H252 M208 250 H252 M210 264 H250" stroke="#217a32" stroke-width="3" stroke-linecap="round"/>
+            <path d="M216 214 V270 M230 220 V274 M244 214 V270" stroke="#217a32" stroke-width="3" stroke-linecap="round"/>
+            <path d="M214 206 L222 220 L230 208 L238 220 L246 206" fill="#2f8f3c" stroke="#3a2a22" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="230" cy="236" r="2.4" fill="#f7f7f7"/>
+            <circle cx="230" cy="250" r="2.4" fill="#f7f7f7"/>
+            <circle cx="230" cy="264" r="2.4" fill="#f7f7f7"/>
+          </g>
+          <g id="wear-long" class="wear">
+            <path d="M210 212 C190 220 172 250 164 286 L182 298 C190 260 204 230 220 218 Z" fill="#5aa6df" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M250 212 C270 220 288 250 296 286 L278 298 C270 260 256 230 240 218 Z" fill="#5aa6df" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M166 278 L184 290" fill="none" stroke="#3d86c4" stroke-width="4" stroke-linecap="round"/>
+            <path d="M294 278 L276 290" fill="none" stroke="#3d86c4" stroke-width="4" stroke-linecap="round"/>
+            <path d="M196 208 C194 198 212 194 222 202 Q230 214 238 202 C248 194 266 198 264 208 L260 274 Q230 284 200 274 Z" fill="#5aa6df" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M214 206 L230 222 L246 206" fill="#3d86c4" stroke="#3a2a22" stroke-width="2" stroke-linejoin="round"/>
+          </g>
+          <g id="wear-light" class="wear">
+            <path d="M208 212 C186 222 166 252 158 286 L180 302 C190 262 206 230 224 218 Z" fill="#7eb6e6" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M252 212 C274 222 294 252 302 286 L280 302 C270 262 254 230 236 218 Z" fill="#7eb6e6" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M176 206 H216 L210 286 H182 L174 236 Z" fill="#7eb6e6" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M244 206 H284 L286 236 L278 286 H250 L244 206 Z" fill="#7eb6e6" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M200 214 L216 236 L208 246 L186 220 Z" fill="#5a98cc" stroke="#3a2a22" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M260 214 L244 236 L252 246 L274 220 Z" fill="#5a98cc" stroke="#3a2a22" stroke-width="2" stroke-linejoin="round"/>
+          </g>
+          <g id="wear-thick" class="wear">
+            <path d="M206 208 C180 220 156 255 150 284 L178 306 C188 264 208 228 228 216 Z" fill="#ef6d86" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M254 208 C280 220 304 255 310 284 L282 306 C272 264 252 228 232 216 Z" fill="#ef6d86" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M172 200 Q230 186 288 200 L294 248 L280 286 H180 L166 248 Z" fill="#ef6d86" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M230 202 V282" stroke="#d4526c" stroke-width="4" stroke-linecap="round"/>
+            <path d="M204 198 H256 V214 H204 Z" fill="#d4526c" stroke="#3a2a22" stroke-width="2"/>
+            <path d="M186 236 Q210 228 230 240 Q250 228 274 236" fill="none" stroke="#f7b3c0" stroke-width="5" stroke-linecap="round"/>
+          </g>
+          <g id="wear-sandals" class="wear">
+            <ellipse cx="210" cy="352" rx="20" ry="7" fill="#c68642" stroke="#3a2a22" stroke-width="3"/>
+            <ellipse cx="250" cy="352" rx="20" ry="7" fill="#c68642" stroke="#3a2a22" stroke-width="3"/>
+            <path d="M196 340 H224 M196 346 H222 M236 340 H264 M238 346 H266" fill="none" stroke="#6b4423" stroke-width="3.5" stroke-linecap="round"/>
+          </g>
+          <g id="wear-sneakers" class="wear">
+            <path d="M186 330 H228 V346 C232 364 206 366 194 352 C172 340 174 332 186 330 Z" fill="#f7f7f7" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M232 330 H274 V346 C278 364 252 366 240 352 C218 340 220 332 232 330 Z" fill="#f7f7f7" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M192 340 H222 M238 340 H268" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round"/>
+            <path d="M196 352 H220 M242 352 H266" fill="none" stroke="#d0d0d0" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <g id="wear-boots" class="wear">
+            <path d="M192 314 H226 V338 C230 356 206 358 196 346 C178 334 180 320 192 316 Z" fill="#8b5a32" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M234 314 H268 V338 C272 356 248 358 238 346 C220 334 222 320 234 316 Z" fill="#8b5a32" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M196 328 H222 M238 328 H264" fill="none" stroke="#6b4423" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <ellipse class="skin" cx="170" cy="296" rx="11" ry="10" stroke="#3a2a22" stroke-width="3"/>
+          <ellipse class="skin" cx="290" cy="296" rx="11" ry="10" stroke="#3a2a22" stroke-width="3"/>
           <circle class="skin" cx="230" cy="146" r="58" fill="#f6c9a8" stroke="#3a2a22" stroke-width="3"/>
           <path class="hair-boy" fill="#1c1c1c" stroke="#3a2a22" stroke-width="3" d="M180 128 C180 78 280 78 280 128 L274 118 C248 130 212 130 186 118 Z"/>
           <g class="hair-girl" fill="#8d5a34" stroke="#3a2a22" stroke-width="3">
@@ -334,13 +409,15 @@
             <ellipse cx="230" cy="78" rx="32" ry="20"/>
             <rect x="200" y="86" width="60" height="8" fill="#c2410c" stroke="none"/>
           </g>
-          <g id="wear-coldhat" class="wear" fill="#355c9b" stroke="#3a2a22" stroke-width="3">
-            <path d="M180 128 C180 78 280 78 280 128 L272 120 C250 108 210 108 188 120 Z"/>
-            <circle cx="230" cy="74" r="10" fill="#f2f2f2"/>
+          <g id="wear-coldhat" class="wear">
+            <path d="M184 128 C184 74 276 74 276 128 L268 136 C248 118 212 118 192 136 Z" fill="#f5a623" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M186 118 H274 Q270 132 230 132 Q190 132 186 118 Z" fill="#e09010" stroke="#3a2a22" stroke-width="2"/>
+            <circle cx="230" cy="72" r="11" fill="#f7f1e4" stroke="#3a2a22" stroke-width="3"/>
           </g>
-          <g id="wear-scarf" class="wear" fill="#ef6c2f" stroke="#3a2a22" stroke-width="3">
-            <rect x="200" y="186" width="60" height="20" rx="8"/>
-            <rect x="246" y="200" width="16" height="46" rx="7"/>
+          <g id="wear-scarf" class="wear">
+            <path d="M202 192 Q230 180 258 192 Q268 206 252 212 Q230 220 208 212 Q192 204 202 192 Z" fill="#3cb4c4" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M244 206 H260 L256 252 H246 Z" fill="#3cb4c4" stroke="#3a2a22" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M248 248 V260 M254 248 V262 M260 248 V260" stroke="#2a8f9c" stroke-width="3" stroke-linecap="round"/>
           </g>
           <g class="drop mild" style="animation-delay:0s"><circle cx="214" cy="112" r="4"/></g>
           <g class="drop mild" style="animation-delay:.35s"><circle cx="252" cy="118" r="3.5"/></g>
@@ -371,32 +448,32 @@
       <div class="group">
         <h2>上衣（選一件）</h2>
         <div class="opts">
-          <button type="button" class="opt" data-slot="top" data-id="vest"><i class="swatch" style="background:#f2c14e"></i>背心</button>
-          <button type="button" class="opt" data-slot="top" data-id="tee"><i class="swatch" style="background:#3b82f6"></i>短袖衫</button>
-          <button type="button" class="opt" data-slot="top" data-id="long"><i class="swatch" style="background:#1f8a5b"></i>長袖衫</button>
+          <button type="button" class="opt" data-slot="top" data-id="vest"><i class="swatch" style="background:#f0c14e"></i>背心</button>
+          <button type="button" class="opt" data-slot="top" data-id="tee"><i class="swatch" style="background:#3aaa4a"></i>短袖衫</button>
+          <button type="button" class="opt" data-slot="top" data-id="long"><i class="swatch" style="background:#5aa6df"></i>長袖衫</button>
         </div>
       </div>
       <div class="group">
         <h2>下身（選一件）</h2>
         <div class="opts">
-          <button type="button" class="opt" data-slot="bottom" data-id="shorts"><i class="swatch" style="background:#2f5d34"></i>短褲</button>
+          <button type="button" class="opt" data-slot="bottom" data-id="shorts"><i class="swatch" style="background:#7a4ea2"></i>短褲</button>
           <button type="button" class="opt" data-slot="bottom" data-id="skirt"><i class="swatch" style="background:#e56b93"></i>短裙</button>
-          <button type="button" class="opt" data-slot="bottom" data-id="pants"><i class="swatch" style="background:#243e73"></i>長褲</button>
+          <button type="button" class="opt" data-slot="bottom" data-id="pants"><i class="swatch" style="background:#c4844a"></i>長褲</button>
         </div>
       </div>
       <div class="group">
         <h2>外套（可選）</h2>
         <div class="opts">
-          <button type="button" class="opt" data-slot="coat" data-id="light"><i class="swatch" style="background:#9ccc65"></i>薄外套</button>
-          <button type="button" class="opt" data-slot="coat" data-id="thick"><i class="swatch" style="background:#d64550"></i>厚外套</button>
+          <button type="button" class="opt" data-slot="coat" data-id="light"><i class="swatch" style="background:#7eb6e6"></i>薄外套</button>
+          <button type="button" class="opt" data-slot="coat" data-id="thick"><i class="swatch" style="background:#ef6d86"></i>厚外套</button>
         </div>
       </div>
       <div class="group">
         <h2>頭和頸（可選）</h2>
         <div class="opts">
           <button type="button" class="opt" data-slot="hat" data-id="sun"><i class="swatch" style="background:#e6b325"></i>太陽帽</button>
-          <button type="button" class="opt" data-slot="hat" data-id="coldhat"><i class="swatch" style="background:#355c9b"></i>冷帽</button>
-          <button type="button" class="opt" data-slot="scarf" data-id="scarf"><i class="swatch" style="background:#ef6c2f"></i>頸巾</button>
+          <button type="button" class="opt" data-slot="hat" data-id="coldhat"><i class="swatch" style="background:#f5a623"></i>冷帽</button>
+          <button type="button" class="opt" data-slot="scarf" data-id="scarf"><i class="swatch" style="background:#3cb4c4"></i>頸巾</button>
         </div>
       </div>
       <div class="group">
@@ -404,7 +481,7 @@
         <div class="opts">
           <button type="button" class="opt" data-slot="shoes" data-id="sandals"><i class="swatch" style="background:#c68642"></i>涼鞋</button>
           <button type="button" class="opt" data-slot="shoes" data-id="sneakers"><i class="swatch" style="background:#f7f7f7"></i>波鞋</button>
-          <button type="button" class="opt" data-slot="shoes" data-id="boots"><i class="swatch" style="background:#6b4423"></i>靴子</button>
+          <button type="button" class="opt" data-slot="shoes" data-id="boots"><i class="swatch" style="background:#8b5a32"></i>靴子</button>
         </div>
       </div>
     </section>
@@ -548,6 +625,8 @@
       else on = SLOTS.top === id || SLOTS.bottom === id || SLOTS.coat === id || SLOTS.hat === id || SLOTS.shoes === id;
       showWear(id, on);
     });
+    document.getElementById("base-top").classList.toggle("hide", !!SLOTS.top);
+    document.getElementById("base-bottom").classList.toggle("hide", !!SLOTS.bottom);
     var mercury = document.getElementById("mercury");
     var spec = TEMP[weather];
     mercury.setAttribute("y", spec.y);
