@@ -34,7 +34,40 @@
       max(18px, env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left));
   }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #e7f4fb;
+    padding-bottom: 4px;
+  }
+  .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   header h1 { font-size: clamp(24px, 3vw, 32px); line-height: 1.15; margin: 0; }
+  #fullBtn {
+    flex: 0 0 auto;
+    min-height: 48px;
+    min-width: 48px;
+    margin-top: 2px;
+    padding: 8px 14px;
+    border: 2px solid var(--sea);
+    background: var(--sea);
+    color: #fff;
+    border-radius: 16px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  #fullBtn[aria-pressed="true"] { background: #fff; color: var(--sea); }
+  html.fill-screen, html.fill-screen body { height: 100%; overflow: hidden; background: #e7f4fb; }
+  html.fill-screen .app {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    max-width: none;
+    width: 100%;
+    height: 100dvh;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
   .sub { margin: 4px 0 0; color: #3d5c73; font-size: 16px; line-height: 1.4; }
   .modes, .subnav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
   .modes button, .subnav button, .choice, .place, .wide-btn, .ghost {
@@ -225,7 +258,10 @@
 <body>
 <div class="app">
   <header>
-    <h1>第五課　天氣與我</h1>
+    <div class="head-row">
+      <h1>第五課　天氣與我</h1>
+      <button type="button" id="fullBtn" aria-pressed="false">全螢幕</button>
+    </div>
     <p class="sub">二年級科學。上面是天空，下面是城市。先看天氣，再看長期沒有雨，然後設計雨水收集器。</p>
   </header>
   <nav class="modes" aria-label="兩個活動">
@@ -1330,6 +1366,47 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopMove();
   else if (page === "sky") armMove();
 });
+
+function nativeFull() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+function syncFullBtn() {
+  const on = !!nativeFull() || document.documentElement.classList.contains("fill-screen");
+  const btn = $("#fullBtn");
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  btn.textContent = on ? "還原" : "全螢幕";
+}
+async function toggleFull() {
+  const root = document.documentElement;
+  if (nativeFull() || root.classList.contains("fill-screen")) {
+    root.classList.remove("fill-screen");
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (nativeFull() && exit) {
+      try { await exit.call(document); } catch (err) {}
+    }
+    if (screen.orientation && screen.orientation.unlock) {
+      try { screen.orientation.unlock(); } catch (err) {}
+    }
+    syncFullBtn();
+    return;
+  }
+  const req = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (req) {
+    try {
+      const pending = req.call(root);
+      if (pending && pending.then) await pending;
+    } catch (err) {}
+  }
+  if (!nativeFull()) root.classList.add("fill-screen");
+  const phone = matchMedia("(pointer: coarse) and (max-width: 900px)").matches;
+  if (nativeFull() && phone && screen.orientation && screen.orientation.lock) {
+    try { await screen.orientation.lock("landscape"); } catch (err) {}
+  }
+  syncFullBtn();
+}
+$("#fullBtn").addEventListener("click", toggleFull);
+document.addEventListener("fullscreenchange", syncFullBtn);
+document.addEventListener("webkitfullscreenchange", syncFullBtn);
 </script>
 </body>
 </html>
