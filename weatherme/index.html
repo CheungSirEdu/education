@@ -190,7 +190,7 @@
   .seg button { min-height: 48px; border: 2px solid var(--line); background: #fff; border-radius: 14px; font-size: 18px; }
   .pot-row {
     display: grid;
-    grid-template-columns: 240px 1fr;
+    grid-template-columns: 260px 1fr;
     gap: 10px;
     align-items: center;
     background: #fff;
@@ -200,6 +200,7 @@
   }
   .pot-row svg { width: 100%; height: auto; display: block; }
   #drops line { animation: dash .85s linear infinite; }
+  #pourStream { stroke-dasharray: 8 10; animation: dash .4s linear infinite; }
   .scene[data-rain="1"] #drops line { animation-duration: 1.45s; }
   .scene[data-rain="3"] #drops line, .scene[data-rain="4"] #drops line { animation-duration: .48s; }
   .scene[data-rain="0"] #drops { opacity: 0; }
@@ -246,11 +247,11 @@
     .badge b { font-size: 16px; }
   }
   @media (max-width: 560px) {
-    .pot-row { grid-template-columns: 150px 1fr; }
+    .pot-row { grid-template-columns: 190px 1fr; }
     .modes button, .subnav button { font-size: 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    #drops line, #rays, .cloud, .swim, .bolt.on, .lab-card.raining .stream { animation: none; }
+    #drops line, #pourStream, #rays, .cloud, .swim, .bolt.on, .lab-card.raining .stream { animation: none; }
     .bolt.on { opacity: 1; }
   }
 </style>
@@ -497,7 +498,10 @@
       </div>
       <p class="result" id="result" aria-live="polite"></p>
       <div class="pot-row">
-        <svg id="pot" viewBox="0 0 200 160" role="img" aria-label="盆栽">
+        <svg id="pot" viewBox="0 0 200 160" role="img" aria-label="用雨水收集器淋盆栽">
+          <g id="potPour" opacity="0">
+            <g id="potCup"></g>
+          </g>
           <rect x="70" y="108" width="60" height="40" rx="6" fill="#c9844a"/>
           <rect x="78" y="104" width="44" height="10" rx="3" fill="#8d5a32"/>
           <g id="potPlant">
@@ -507,6 +511,7 @@
             <circle id="potFlower" cx="100" cy="44" r="6" fill="#b08968"/>
             <circle id="potCore" cx="100" cy="44" r="2" fill="#d7c08a"/>
           </g>
+          <path id="pourStream" d="M98 -26 Q100 4 100 36" fill="none" stroke="#2f7eb8" stroke-width="5" stroke-linecap="round" opacity="0"/>
           <g id="potDrops" opacity="0" stroke="#2f7eb8" stroke-width="3" stroke-linecap="round">
             <line x1="84" y1="18" x2="80" y2="40"/>
             <line x1="100" y1="8" x2="96" y2="34"/>
@@ -1007,8 +1012,13 @@ function selectSky(id) {
 function selectRain(id) {
   rainId = id;
   document.querySelectorAll("#rainChoices button").forEach(b => b.setAttribute("aria-pressed", b.dataset.rain === id ? "true" : "false"));
-  setPattern(0);
-  if ((id === "shower" || id === "storm") && !(placeRain[focus] > 0)) focus = "st";
+  const list = PATTERNS[id];
+  let start = 0;
+  if (id === "shower" || id === "storm") {
+    const hit = list.findIndex(row => (row[focus] || 0) > 0);
+    if (hit >= 0) start = hit;
+  }
+  setPattern(start);
   applyScene();
   paintPlaces();
   armMove();
@@ -1265,6 +1275,72 @@ function potMessage(score) {
   return "植物缺水，葉子垂下。";
 }
 
+function buildPour() {
+  const kind = device;
+  const mouths = [48, 60, 72, 76];
+  const mouth = kind === "none" ? 48 : mouths[widthIndex];
+  const cx = 36;
+  const cupTop = 26;
+  const cupBot = 64;
+  const topHalf = 14;
+  const botHalf = 9;
+  const cup = `${cx - topHalf},${cupTop} ${cx + topHalf},${cupTop} ${cx + botHalf},${cupBot} ${cx - botHalf},${cupBot}`;
+  let gear = "";
+  if (kind !== "none") {
+    const half = mouth / 2;
+    const top = kind === "funnel" ? 6 : 14;
+    const rim = kind === "funnel" ? "#f2d48a" : "#f7f7f7";
+    gear = `<polygon points="${cx - half},${top} ${cx + half},${top} ${cx + topHalf},${cupTop} ${cx - topHalf},${cupTop}" fill="${rim}" stroke="#1c3144" stroke-width="2"/>`;
+  }
+  const waterH = Math.max(8, (Math.min(8, lastMine) / 8) * 30);
+  const ox = 28;
+  const oy = -40;
+  $("#potCup").innerHTML = `
+    ${gear}
+    <polygon points="${cup}" fill="#f7fbff" stroke="#1c3144" stroke-width="2"/>
+    <clipPath id="pourClip"><polygon points="${cup}"/></clipPath>
+    <rect id="pourWater" x="${cx - 16}" y="${cupBot - waterH}" width="34" height="${waterH}" fill="#5eb7e6" clip-path="url(#pourClip)"/>`;
+  const cupEl = $("#potCup");
+  cupEl.dataset.bot = String(cupBot);
+  cupEl.dataset.full = String(waterH);
+  cupEl.dataset.px = String(cx + topHalf);
+  cupEl.dataset.py = String(cupTop);
+  cupEl.dataset.ox = String(ox);
+  cupEl.dataset.oy = String(oy);
+  const wx = ox + cx + topHalf;
+  const wy = oy + cupTop;
+  $("#pourStream").setAttribute("d", `M${wx} ${wy} Q${(wx + 100) / 2} ${wy + 24} 100 36`);
+  $("#pot").setAttribute("viewBox", "0 -78 200 238");
+  paintPour(0);
+}
+
+function paintPour(k) {
+  const cup = $("#potCup");
+  if (!cup.dataset.px) return;
+  const tiltIn = Math.min(1, k / 0.22);
+  const tiltOut = k < 0.78 ? 1 : Math.max(0, 1 - (k - 0.78) / 0.22);
+  const tilt = 52 * Math.min(tiltIn, tiltOut);
+  cup.setAttribute("transform", `translate(${cup.dataset.ox},${cup.dataset.oy}) rotate(${tilt.toFixed(2)} ${cup.dataset.px} ${cup.dataset.py})`);
+  const pouring = k > 0.14 && k < 0.8;
+  const level = pouring ? Math.max(0.08, 1 - (k - 0.14) / 0.66) : (k >= 0.8 ? 0.08 : 1);
+  const full = Number(cup.dataset.full);
+  const bot = Number(cup.dataset.bot);
+  const h = full * level;
+  const water = $("#pourWater");
+  if (water) {
+    water.setAttribute("height", h.toFixed(1));
+    water.setAttribute("y", (bot - h).toFixed(1));
+  }
+  $("#potPour").setAttribute("opacity", "1");
+  $("#pourStream").setAttribute("opacity", pouring ? "1" : "0");
+}
+
+function hidePour() {
+  $("#potPour").setAttribute("opacity", "0");
+  $("#pourStream").setAttribute("opacity", "0");
+  $("#pot").setAttribute("viewBox", "0 0 200 160");
+}
+
 function paintPotAt(t) {
   const wilt = Math.max(0, Math.min(1, t));
   const grow = 1 - wilt;
@@ -1285,6 +1361,7 @@ function paintPot() {
   potShown = potGoal();
   paintPotAt(potShown);
   $("#potDrops").setAttribute("opacity", "0");
+  hidePour();
   $("#potSay").textContent = potMessage(plantScore);
   $("#waterBtn").textContent = "用收集到的雨水淋植物";
 }
@@ -1307,18 +1384,20 @@ function waterPlant() {
   const ms = reduceMotion ? 0 : 8000;
   $("#potSay").textContent = "雨水正在淋植物……";
   $("#waterBtn").textContent = "雨水正在淋植物……";
-  $("#potDrops").setAttribute("opacity", "1");
+  buildPour();
   const t0 = performance.now();
   function frame(now) {
     if (token !== potToken) return;
     const k = ms === 0 ? 1 : Math.min(1, (now - t0) / ms);
     potShown = from + (to - from) * k;
     paintPotAt(potShown);
-    $("#potDrops").setAttribute("opacity", k < 0.35 ? "1" : "0");
+    paintPour(k);
+    $("#potDrops").setAttribute("opacity", k > 0.16 && k < 0.82 ? "1" : "0");
     if (k < 1) requestAnimationFrame(frame);
     else {
       potShown = to;
       paintPotAt(to);
+      paintPour(1);
       $("#potDrops").setAttribute("opacity", "0");
       $("#potSay").textContent = potMessage(plantScore);
       $("#waterBtn").textContent = "用收集到的雨水淋植物";
