@@ -54,6 +54,7 @@
     ],
     "p2-sci": [
       "weather",
+      "weatherme",
       "env",
       "living",
       "mungbean",
