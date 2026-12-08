@@ -257,13 +257,19 @@ const leaves = Array.from({ length: 14 }, (_, i) => ({
   spin: i
 }));
 const trash = [
-  { kind: "bag", u: -0.05, y: 0.22, s: 1, spin: 0.2 },
-  { kind: "bottle", u: 0.18, y: 0.55, s: 0.95, spin: 1.1 },
-  { kind: "paper", u: 0.4, y: 0.12, s: 1.05, spin: 2.1 },
-  { kind: "can", u: 0.62, y: 0.7, s: 0.9, spin: 0.6 },
-  { kind: "bag", u: 0.84, y: 0.38, s: 0.85, spin: 1.7 },
-  { kind: "paper", u: 0.28, y: 0.82, s: 0.8, spin: 2.8 },
-  { kind: "bottle", u: 1.02, y: 0.3, s: 0.9, spin: 0.4 }
+  { kind: "bag", u: -0.05, y: 0.22, s: 1.15, spin: 0.2 },
+  { kind: "bottle", u: 0.18, y: 0.55, s: 1.05, spin: 1.1 },
+  { kind: "paper", u: 0.4, y: 0.12, s: 1.2, spin: 2.1 },
+  { kind: "can", u: 0.62, y: 0.7, s: 1.05, spin: 0.6 },
+  { kind: "bag", u: 0.84, y: 0.38, s: 1, spin: 1.7 },
+  { kind: "paper", u: 0.28, y: 0.82, s: 1.1, spin: 2.8 },
+  { kind: "bottle", u: 1.02, y: 0.3, s: 1, spin: 0.4 }
+];
+const bigDebris = [
+  { kind: "bin", color: "#16a34a", u: 0.14, s: 1.35, spin: 0.3 },
+  { kind: "box", u: 0.36, s: 1.05, spin: 1.1 },
+  { kind: "bucket", u: 0.58, s: 1.05, spin: 2.2 },
+  { kind: "bin", color: "#2563eb", u: 0.76, s: 1.28, spin: 1.6 }
 ];
 
 function cloneLevel(g) {
@@ -880,7 +886,7 @@ function drawTrashItem(item, shore) {
   const stormy = shown === "storm";
   const x = item.u * (w + 90) - 50;
   const y = shore - h * (0.05 + item.y * (stormy ? 0.36 : 0.16)) + Math.sin(simT * (stormy ? 4 : 2.4) + item.spin) * (stormy ? 10 : 5);
-  const sc = item.s * Math.min(1.05, Math.max(0.72, w / 560));
+  const sc = item.s * 1.85 * Math.min(1.2, Math.max(0.82, w / 680));
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(simT * (stormy ? 2.1 : 1.05) + item.spin);
@@ -925,6 +931,83 @@ function drawTrashItem(item, shore) {
     ctx.fillRect(-5, -9, 10, 16);
     ctx.fillStyle = "#ef4444";
     ctx.fillRect(-5, -3, 10, 4);
+  }
+  ctx.restore();
+}
+function drawBigDebris(item, shore) {
+  const stormy = shown === "storm";
+  const narrow = w < 700;
+  const x = narrow ? (0.16 + item.u * 0.72) * w : item.u * (w + 160) - 80;
+  const bounce = Math.abs(Math.sin(simT * (stormy ? 2.5 : 1.45) + item.spin));
+  const lift = stormy ? bounce * Math.min(78, h * 0.18) : bounce * 7;
+  const sc = item.s * (narrow ? 0.78 : Math.min(1.65, Math.max(0.9, Math.min(w, h) / 480)));
+  const tilt = item.kind === "bin"
+    ? Math.sin(simT * (stormy ? 2.2 : 1.25) + item.spin) * (stormy ? 0.7 : 0.32)
+    : simT * (stormy ? 2.2 : 1.15) + item.spin;
+  ctx.save();
+  ctx.translate(x, shore + 6 - lift);
+  ctx.rotate(tilt);
+  ctx.scale(sc, sc);
+  if (item.kind === "bin") {
+    ctx.fillStyle = "#1f2937";
+    ctx.beginPath();
+    ctx.arc(-16, -8, 8, 0, Math.PI * 2);
+    ctx.arc(16, -8, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(-4, -16, 8, 10);
+    ctx.fillStyle = item.color;
+    ctx.beginPath();
+    ctx.moveTo(-22, -14);
+    ctx.lineTo(-26, -62);
+    ctx.quadraticCurveTo(-26, -74, -14, -74);
+    ctx.lineTo(14, -74);
+    ctx.quadraticCurveTo(26, -74, 26, -62);
+    ctx.lineTo(22, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.92)";
+    ctx.fillRect(-24, -42, 48, 9);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-14, -68, 28, 8);
+    ctx.save();
+    ctx.translate(8, -74);
+    ctx.rotate(-0.7);
+    ctx.fillStyle = item.color;
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 22, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else if (item.kind === "box") {
+    ctx.fillStyle = "#d97706";
+    ctx.fillRect(-22, -18, 44, 34);
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-22, -18, 44, 34);
+    ctx.beginPath();
+    ctx.moveTo(-22, -18);
+    ctx.lineTo(0, -6);
+    ctx.lineTo(22, -18);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(0, 16);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.moveTo(-16, -18);
+    ctx.lineTo(-11, 14);
+    ctx.lineTo(11, 14);
+    ctx.lineTo(16, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#9a3412";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, -16, 14, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -1006,6 +1089,7 @@ function draw() {
     ctx.stroke();
   }
 
+  if (shown === "strong" || shown === "storm") bigDebris.forEach((item) => drawBigDebris(item, shore));
   if (w > 280 && h > 150) {
     const crowd = beachPeople(shore);
     crowd.forEach((p) => drawGirl(p.x, p.feet, p.who));
@@ -1071,6 +1155,11 @@ function tick(dt) {
     trash.forEach((item) => {
       item.u += dt * v;
       if (item.u > 1.22) item.u = -0.2;
+    });
+    const heavy = (shown === "storm" ? 0.16 : 0.075) * speed;
+    bigDebris.forEach((item) => {
+      item.u += dt * heavy;
+      if (item.u > 1.25) item.u = -0.28;
     });
   }
   const drift = dt * (0.008 + cur.wind * 0.02) * speed;
