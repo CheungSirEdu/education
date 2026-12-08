@@ -80,6 +80,32 @@
   .dayhead { font-size: 26px; font-weight: 700; margin: 8px 2px 0; }
   .fine { font-size: 15px; color: #4d6578; margin: 0 2px 8px; line-height: 1.4; min-height: 1.4em; }
   h2 { font-size: 18px; margin: 12px 2px 6px; }
+  .sky-layout {
+    display: grid;
+    grid-template-columns: 156px minmax(0, 1fr) 156px;
+    gap: 8px 10px;
+    align-items: start;
+  }
+  .sky-layout .span-all { grid-column: 1 / -1; }
+  .side { min-width: 0; }
+  .side h2 { margin: 0 0 6px; font-size: 16px; }
+  .side .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .side .choices button {
+    border: 2px solid var(--line);
+    background: #fff;
+    border-radius: 14px;
+    min-height: 48px;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  .side .choices svg { width: 58px; height: 34px; flex: 0 0 58px; border-radius: 8px; }
+  .side .choices span { font-size: 15px; text-align: left; }
   .choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .choices button, .place {
     min-width: 0;
@@ -160,8 +186,31 @@
   @keyframes flash { 0%, 100% { opacity: .9; } 42% { opacity: 1; } 52% { opacity: .25; } }
   .lab-card.raining .stream { animation: dash .55s linear infinite; }
   @media (max-width: 900px) {
-    .choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .sky-layout { grid-template-columns: 112px minmax(0, 1fr) 112px; }
+    .side .choices button {
+      flex-direction: column;
+      justify-content: center;
+      padding: 4px 2px;
+      gap: 2px;
+    }
+    .side .choices svg { width: 100%; height: 28px; flex-basis: auto; }
+    .side .choices span { font-size: 14px; text-align: center; }
     .places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .sky-layout { grid-template-columns: 88px minmax(0, 1fr) 88px; gap: 6px; }
+    .side h2 { font-size: 14px; }
+    .side .choices button {
+      flex-direction: column;
+      justify-content: center;
+      padding: 4px 2px;
+      gap: 2px;
+    }
+    .side .choices svg { width: 100%; height: 26px; flex-basis: auto; }
+    .side .choices span { font-size: 13px; text-align: center; }
+    #badgeMark { white-space: normal; font-size: 13px; }
+    .badge { min-width: 0; padding: 4px 6px; }
+    .badge b { font-size: 16px; }
   }
   @media (max-width: 560px) {
     .pot-row { grid-template-columns: 150px 1fr; }
@@ -185,6 +234,12 @@
   </nav>
 
   <section id="pageSky">
+    <div class="sky-layout">
+    <div class="side side-sky">
+      <h2>天色和雲量</h2>
+      <div class="choices" id="skyChoices"></div>
+    </div>
+    <div class="stage-col">
     <div class="stage">
       <svg class="scene" id="scene" viewBox="0 0 900 520" role="img" aria-label="城市和天空">
         <defs>
@@ -271,12 +326,14 @@
       <div class="badge"><b id="badgeName">沙田</b><span id="badgeMark">沙田馬場</span><span id="badgeStat">沒有雨</span></div>
     </div>
     <p class="say" id="skySay" aria-live="polite"></p>
-    <h2>香港不同地區</h2>
-    <div class="places" id="places"></div>
-    <h2>天色和雲量</h2>
-    <div class="choices" id="skyChoices"></div>
-    <h2>降雨</h2>
-    <div class="choices" id="rainChoices"></div>
+    </div>
+    <div class="side side-rain">
+      <h2>降雨</h2>
+      <div class="choices" id="rainChoices"></div>
+    </div>
+    <h2 class="span-all">香港不同地區</h2>
+    <div class="places span-all" id="places"></div>
+    </div>
   </section>
 
   <section id="pageDry" hidden>
@@ -393,11 +450,12 @@
         <button type="button" data-device="board" aria-pressed="false">加紙板</button>
         <button type="button" data-device="funnel" aria-pressed="false">加漏斗</button>
       </div>
-      <div class="row">
-        <button type="button" class="wide-btn" id="narrow">窄一些</button>
-        <button type="button" class="wide-btn" id="widen">闊一些</button>
-        <span id="widthLabel">未加裝置，只有杯口。</span>
+      <div class="seg" id="widthSeg">
+        <button type="button" data-width="1" disabled>窄一些</button>
+        <button type="button" data-width="2" disabled>闊一些</button>
+        <button type="button" data-width="3" disabled>最闊</button>
       </div>
+      <p class="fine" id="widthLabel">未加裝置，只有杯口。</p>
       <div class="row">
         <button type="button" class="wide-btn primary" id="rainBtn">開始落雨，比一比</button>
       </div>
@@ -499,9 +557,9 @@ const DRY = [
 ];
 const WIDTHS = [
   { name: "和杯口一樣", mouth: 86 },
-  { name: "稍闊", mouth: 150 },
-  { name: "闊", mouth: 220 },
-  { name: "很闊", mouth: 300 }
+  { name: "窄一些", mouth: 150 },
+  { name: "闊一些", mouth: 220 },
+  { name: "最闊", mouth: 300 }
 ];
 
 let skyId = "sun";
@@ -1084,8 +1142,11 @@ function syncDeviceUi() {
     b.setAttribute("aria-pressed", b.dataset.device === device ? "true" : "false");
   });
   const off = device === "none" || testing;
-  $("#narrow").disabled = off || widthIndex <= 0;
-  $("#widen").disabled = off || widthIndex >= 3;
+  document.querySelectorAll("#widthSeg button").forEach(b => {
+    const on = !off && Number(b.dataset.width) === widthIndex;
+    b.disabled = off;
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
   $("#widthLabel").textContent = device === "none" ? "未加裝置，只有杯口。" : "收集口：" + WIDTHS[widthIndex].name;
   $("#rainBtn").disabled = testing;
   $("#rainBtn").textContent = testing ? "落緊雨……" : "開始落雨，比一比";
@@ -1096,7 +1157,7 @@ function setDevice(kind) {
   if (testing) return;
   device = kind;
   if (kind === "none") widthIndex = 0;
-  else if (widthIndex < 2) widthIndex = 2;
+  else if (widthIndex < 1) widthIndex = 2;
   lastMine = 0;
   $("#result").textContent = "";
   paintLabs(0, 0, false);
@@ -1104,9 +1165,9 @@ function setDevice(kind) {
   paintPot();
 }
 
-function changeWidth(step) {
+function setWidth(index) {
   if (testing || device === "none") return;
-  widthIndex = Math.max(0, Math.min(3, widthIndex + step));
+  widthIndex = index;
   lastMine = 0;
   $("#result").textContent = "";
   paintLabs(0, 0, false);
@@ -1259,8 +1320,10 @@ $("#deviceSeg").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (btn) setDevice(btn.dataset.device);
 });
-$("#narrow").addEventListener("click", () => changeWidth(-1));
-$("#widen").addEventListener("click", () => changeWidth(1));
+$("#widthSeg").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (btn && !btn.disabled) setWidth(Number(btn.dataset.width));
+});
 $("#rainBtn").addEventListener("click", startRain);
 $("#waterBtn").addEventListener("click", waterPlant);
 document.addEventListener("visibilitychange", () => {
