@@ -290,15 +290,39 @@ function snapView() {
   cur.sea0 = g.sea0.slice(); cur.sea1 = g.sea1.slice(); cur.sea2 = g.sea2.slice();
   blowT = shown === "strong" || shown === "storm" ? 0 : -1;
 }
-function stormBlow() {
+function stormBlow(delay) {
   if ((shown !== "strong" && shown !== "storm") || blowT < 0) {
     return { tug: 0, released: false, fly: 0, carry: 0 };
   }
-  const tug = Math.max(0, Math.min(1, (blowT - 0.35) / 0.4));
-  const released = blowT > 0.8;
-  const fly = released ? Math.max(0, Math.min(1, (blowT - 0.8) / 1.05)) : 0;
-  const carry = shown === "storm" ? Math.max(0, Math.min(1, (blowT - 2.05) / 3.6)) : 0;
+  const t = blowT - (delay || 0);
+  if (t <= 0) return { tug: 0, released: false, fly: 0, carry: 0 };
+  const tug = Math.max(0, Math.min(1, (t - 0.35) / 0.4));
+  const released = t > 0.8;
+  const fly = released ? Math.max(0, Math.min(1, (t - 0.8) / 1.05)) : 0;
+  const carry = shown === "storm" ? Math.max(0, Math.min(1, (t - 2.05) / 3.6)) : 0;
   return { tug: released ? 1 : tug, released, fly, carry };
+}
+const PEOPLE = [
+  { jacket: "#2563eb", dress: "#93c5fd", shoe: "#3b82f6", hair: "#1c1917", pack: "#1e40af", canopy: "#ffe14a", canopyIn: "#f0b90a", hi: "#fff6c4", hiIn: "#ffe56a", delay: 0, phase: 0.4, grow: 0.92 },
+  { jacket: "#ef3b3b", dress: "#f9a8d4", shoe: "#f472b6", hair: "#3b2a2c", pack: "#c62828", canopy: "#ffe14a", canopyIn: "#f0b90a", hi: "#fff6c4", hiIn: "#ffe56a", delay: 0.16, phase: 1.7, grow: 1 },
+  { jacket: "#ea580c", dress: "#fde68a", shoe: "#fb923c", hair: "#44403c", pack: "#c2410c", canopy: "#ffe14a", canopyIn: "#f0b90a", hi: "#fff6c4", hiIn: "#ffe56a", delay: 0.32, phase: 2.5, grow: 0.9 },
+  { jacket: "#059669", dress: "#a7f3d0", shoe: "#34d399", hair: "#292524", pack: "#047857", canopy: "#ffe14a", canopyIn: "#f0b90a", hi: "#fff6c4", hiIn: "#ffe56a", delay: 0.48, phase: 0.9, grow: 0.96 }
+];
+function beachPeople(shore) {
+  const feet = shore + Math.min(h * 0.085, 34);
+  const crowd = Math.min(0.9, Math.max(0.5, (w * 0.46) / 380));
+  const narrow = w < 720;
+  const xs = narrow ? [0.48, 0.6, 0.55, 0.72] : [0.36, 0.48, 0.6, 0.72];
+  const depth = narrow ? [2, 0, 9, 3] : [7, 0, 9, 3];
+  return PEOPLE.map((who, i) => ({
+    x: w * xs[i],
+    feet: feet + depth[i],
+    who: {
+      jacket: who.jacket, dress: who.dress, shoe: who.shoe, hair: who.hair, pack: who.pack,
+      canopy: who.canopy, canopyIn: who.canopyIn, hi: who.hi, hiIn: who.hiIn,
+      delay: who.delay, phase: who.phase, scale: crowd * who.grow
+    }
+  }));
 }
 function easeView(dt) {
   const g = LEVEL[shown];
@@ -602,18 +626,18 @@ function drawPalm(x, ground) {
     ctx.stroke();
   }
 }
-function drawCanopy(tipX, tipY, flip) {
+function drawCanopy(tipX, tipY, flip, who) {
   const dir = mix(1, -1, flip);
   const span = mix(52, 48, flip);
   const depth = mix(24, 32, flip);
-  ctx.fillStyle = flip > 0.55 ? "#f0b90a" : "#ffe14a";
+  ctx.fillStyle = flip > 0.55 ? who.canopyIn : who.canopy;
   ctx.beginPath();
   ctx.moveTo(tipX, tipY);
   ctx.quadraticCurveTo(tipX - span * 0.55, tipY + dir * 8, tipX - span, tipY + dir * depth);
   ctx.quadraticCurveTo(tipX, tipY + dir * (depth + 12), tipX + span * 0.92, tipY + dir * depth * 0.8);
   ctx.quadraticCurveTo(tipX + span * 0.48, tipY + dir * 7, tipX, tipY);
   ctx.fill();
-  ctx.fillStyle = flip > 0.55 ? "#ffe56a" : "#fff6c4";
+  ctx.fillStyle = flip > 0.55 ? who.hiIn : who.hi;
   ctx.beginPath();
   ctx.moveTo(tipX, tipY);
   ctx.quadraticCurveTo(tipX - span * 0.2, tipY + dir * 5, tipX - span * 0.36, tipY + dir * depth * 0.72);
@@ -638,15 +662,15 @@ function drawCanopy(tipX, tipY, flip) {
   ctx.arc(tipX, tipY - dir * 2.2, 2.6, 0, Math.PI * 2);
   ctx.fill();
 }
-function drawGirl(x, ground) {
-  const sc = Math.min(1, h / 390, w / 440);
-  const blow = stormBlow();
+function drawGirl(x, ground, who) {
+  const sc = Math.min(1, h / 390, w / 440) * who.scale;
+  const blow = stormBlow(who.delay);
   const slide = blow.carry * blow.carry;
   const gust = cur.wind;
   const k = Math.max(0, Math.min(1, (gust - 0.16) / 2.35));
   const flip = Math.max(0, Math.min(1, (gust - 0.85) / 0.75));
-  const sway = Math.sin(simT * (1.15 + gust * 0.7));
-  const step = Math.sin(simT * 2.2) * (1 - Math.min(1, k * 1.8));
+  const sway = Math.sin(simT * (1.15 + gust * 0.7) + who.phase);
+  const step = Math.sin(simT * 2.2 + who.phase) * (1 - Math.min(1, k * 1.8));
   const strain = Math.max(0, Math.min(1, (gust - 0.8) / 1.35));
 
   ctx.save();
@@ -660,7 +684,7 @@ function drawGirl(x, ground) {
   ctx.fill();
 
   function shoe(sx, sy) {
-    ctx.fillStyle = "#f472b6";
+    ctx.fillStyle = who.shoe;
     ctx.beginPath();
     ctx.ellipse(sx + 3.2, sy, 7.2, 3.1, 0.08, 0, Math.PI * 2);
     ctx.fill();
@@ -684,13 +708,13 @@ function drawGirl(x, ground) {
   ctx.rotate(k * 0.62 + sway * (0.012 + k * 0.03));
   ctx.translate(0, 32);
 
-  ctx.fillStyle = "#c62828";
+  ctx.fillStyle = who.pack;
   ctx.beginPath();
   ctx.ellipse(-13 - k * 3, -50, 7.2, 9, -0.25, 0, Math.PI * 2);
   ctx.fill();
 
   const billow = k * 18 + sway * (1.2 + k * 3);
-  ctx.fillStyle = "#f9a8d4";
+  ctx.fillStyle = who.dress;
   ctx.beginPath();
   ctx.moveTo(-12, -48);
   ctx.lineTo(9, -46);
@@ -699,7 +723,7 @@ function drawGirl(x, ground) {
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = "#ef3b3b";
+  ctx.fillStyle = who.jacket;
   ctx.beginPath();
   ctx.moveTo(-11, -67);
   ctx.quadraticCurveTo(-14, -52, -8, -46);
@@ -716,7 +740,7 @@ function drawGirl(x, ground) {
   ctx.lineTo(1, -71);
   ctx.stroke();
 
-  ctx.fillStyle = "#3b2a2c";
+  ctx.fillStyle = who.hair;
   ctx.beginPath();
   ctx.arc(-2, -83, 13.2, 0, Math.PI * 2);
   ctx.fill();
@@ -731,7 +755,7 @@ function drawGirl(x, ground) {
   ctx.arc(4.5, -82, 10.6, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#3b2a2c";
+  ctx.fillStyle = who.hair;
   ctx.beginPath();
   ctx.ellipse(2, -89.5, 11, 5.6, -0.2, Math.PI, Math.PI * 2);
   ctx.fill();
@@ -780,7 +804,7 @@ function drawGirl(x, ground) {
     ctx.quadraticCurveTo(12, -66, 18, -80);
     ctx.stroke();
   } else if (blow.released) {
-    ctx.strokeStyle = "#ef3b3b";
+    ctx.strokeStyle = who.jacket;
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(2, -60);
@@ -793,7 +817,7 @@ function drawGirl(x, ground) {
     ctx.lineTo(11, -38);
     ctx.stroke();
   } else {
-    ctx.strokeStyle = "#ef3b3b";
+    ctx.strokeStyle = who.jacket;
     ctx.lineWidth = 5.4;
     ctx.beginPath();
     ctx.moveTo(3, -60);
@@ -824,16 +848,16 @@ function drawGirl(x, ground) {
     ctx.beginPath();
     ctx.arc(handX, handY + 1.5, 2.4, 0, Math.PI * 2);
     ctx.fill();
-    drawCanopy(tipX, tipY, flip);
+    drawCanopy(tipX, tipY, flip, who);
   }
 
   ctx.restore();
   ctx.restore();
 }
-function drawFlyingUmbrella(gx, ground) {
-  const blow = stormBlow();
+function drawFlyingUmbrella(gx, ground, who) {
+  const blow = stormBlow(who.delay);
   if (!blow.released || blow.fly >= 1) return;
-  const sc = Math.min(1, h / 390, w / 440);
+  const sc = Math.min(1, h / 390, w / 440) * who.scale;
   const fly = blow.fly;
   const ease = fly * fly * (3 - 2 * fly);
   const startX = gx + 6 * sc;
@@ -842,7 +866,7 @@ function drawFlyingUmbrella(gx, ground) {
   ctx.translate(startX + ease * (w + 170 - startX), startY - Math.sin(fly * Math.PI) * (34 + h * 0.05));
   ctx.rotate(-0.7 + fly * 6.2);
   ctx.scale(sc, sc);
-  drawCanopy(0, 0, 1);
+  drawCanopy(0, 0, 1, who);
   ctx.strokeStyle = "#f4efe2";
   ctx.lineWidth = 3.2;
   ctx.lineCap = "round";
@@ -983,11 +1007,10 @@ function draw() {
   }
 
   if (w > 280 && h > 150) {
-    const gx = w < 640 ? w * 0.58 : w * 0.52;
-    const feet = shore + Math.min(h * 0.085, 34);
-    drawGirl(gx, feet);
-    drawFlyingUmbrella(gx, feet);
-    drawPalm(Math.min(w * 0.84, w - 36), shore + h * 0.07);
+    const crowd = beachPeople(shore);
+    crowd.forEach((p) => drawGirl(p.x, p.feet, p.who));
+    crowd.forEach((p) => drawFlyingUmbrella(p.x, p.feet, p.who));
+    drawPalm(Math.min(w * 0.86, w - 28), shore + h * 0.07);
   }
   drawFlag(shore + Math.min(28, h * 0.06));
 
