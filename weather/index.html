@@ -340,7 +340,7 @@
 </head>
 <body>
 <button type="button" class="full-btn" id="fullBtn" aria-pressed="false">全螢幕</button>
-<div class="app mood-wait weather-cold mode-assess" id="app">
+<div class="app mood-wait weather-hot mode-learn" id="app">
   <header>
     <div>
       <h1>氣溫和衣着</h1>
@@ -348,15 +348,15 @@
     </div>
   </header>
   <div class="modes" id="modes" role="group" aria-label="模式">
-    <button type="button" class="mode" id="modeLearn" data-mode="learn" aria-pressed="false">學習模式</button>
-    <button type="button" class="mode" id="modeAssess" data-mode="assess" aria-pressed="true">評估模式</button>
+    <button type="button" class="mode" id="modeLearn" data-mode="learn" aria-pressed="true">學習模式</button>
+    <button type="button" class="mode" id="modeAssess" data-mode="assess" aria-pressed="false">評估模式</button>
   </div>
-  <p class="mode-hint" id="modeHint">評估模式：看溫度計，說出或輸入詞語，才到下一個情景。</p>
+  <p class="mode-hint" id="modeHint">學習模式：自己選擇天氣，再幫小朋友選衫。</p>
   <div class="weathers" id="weathers" aria-label="情景">
-    <button type="button" class="weather" data-weather="cold" aria-current="step" disabled><b>情景一</b><span>10℃</span></button>
-    <button type="button" class="weather" data-weather="cool" disabled><b>情景二</b><span>18℃</span></button>
-    <button type="button" class="weather" data-weather="warm" disabled><b>情景三</b><span>26℃</span></button>
-    <button type="button" class="weather" data-weather="hot" disabled><b>情景四</b><span>33℃</span></button>
+    <button type="button" class="weather" data-weather="hot" aria-pressed="true"><b>炎熱</b><span>33℃</span></button>
+    <button type="button" class="weather" data-weather="warm" aria-pressed="false"><b>溫暖</b><span>26℃</span></button>
+    <button type="button" class="weather" data-weather="cool" aria-pressed="false"><b>清涼</b><span>18℃</span></button>
+    <button type="button" class="weather" data-weather="cold" aria-pressed="false"><b>寒冷</b><span>10℃</span></button>
   </div>
   <div class="play">
     <section class="stage">
@@ -387,10 +387,10 @@
         <ellipse cx="230" cy="356" rx="78" ry="10" fill="#7dac55"/>
         <g id="thermo">
           <rect x="34" y="168" width="22" height="168" rx="11" fill="#fff" stroke="#3a2a22" stroke-width="3"/>
-          <rect id="mercury" x="40" y="286" width="10" height="42" rx="5" fill="#e23b2f"/>
+          <rect id="mercury" x="40" y="178" width="10" height="150" rx="5" fill="#e23b2f"/>
           <circle cx="45" cy="344" r="18" fill="#e23b2f" stroke="#3a2a22" stroke-width="3"/>
-          <text id="tempNum" x="45" y="390" text-anchor="middle" font-size="22" font-weight="700" fill="#2a2118">10℃</text>
-          <text id="tempName" x="45" y="412" text-anchor="middle" font-size="16" font-weight="700" fill="#2a2118">？</text>
+          <text id="tempNum" x="45" y="390" text-anchor="middle" font-size="22" font-weight="700" fill="#2a2118">33℃</text>
+          <text id="tempName" x="45" y="412" text-anchor="middle" font-size="16" font-weight="700" fill="#2a2118">炎熱</text>
         </g>
         <g id="person">
           <g id="backhair" class="hair-girl" fill="#8d5a34" stroke="#3a2a22" stroke-width="3">
@@ -556,8 +556,8 @@
         </g>
       </svg>
       <p class="bubble" id="bubble">幫我選衫</p>
-      <p class="say" id="say">請先選上衣和褲子，看看小朋友舒不舒服。然後說出這是哪一種氣溫。<small id="worn">還未選衫。</small></p>
-      <form class="answer" id="answer">
+      <p class="say" id="say">請幫小朋友選上衣和褲子，再看看這天氣舒不舒服。<small id="worn">還未選衫。</small></p>
+      <form class="answer" id="answer" hidden>
         <p class="ask" id="ask">說出或輸入這個情景的氣溫。</p>
         <div class="answer-row" id="answerRow">
           <input id="word" type="text" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="氣溫詞語" placeholder="在這裡打字">
@@ -627,9 +627,9 @@
   var SLOTS = { top: null, bottom: null, coat: null, hat: null, scarf: false, shoes: null };
   var ORDER = ["cold", "cool", "warm", "hot"];
   var LEARN_ORDER = ["hot", "warm", "cool", "cold"];
-  var STEP_NAME = ["情景一", "情景二", "情景三", "情景四"];
-  var mode = "assess";
-  var weather = "cold";
+  var mode = "learn";
+  var weather = "hot";
+  var deck = ["cold", "cool", "warm", "hot"];
   var step = 0;
   var revealed = false;
   var finished = false;
@@ -769,7 +769,8 @@
     document.getElementById("modeAssess").setAttribute("aria-pressed", mode === "assess" ? "true" : "false");
     document.getElementById("modeHint").textContent = mode === "learn"
       ? "學習模式：自己選擇天氣，再幫小朋友選衫。"
-      : "評估模式：看溫度計，說出或輸入詞語，才到下一個情景。";
+      : "評估模式：情景隨機出現。看溫度計，說出或輸入詞語。";
+    layoutWeathers();
     document.querySelectorAll("#weathers .weather").forEach(function (b, i) {
       var id = b.getAttribute("data-weather");
       var learn = mode === "learn";
@@ -785,7 +786,7 @@
         b.setAttribute("aria-pressed", "false");
         if (id === weather && !finished) b.setAttribute("aria-current", "step");
         else b.removeAttribute("aria-current");
-        b.querySelector("b").textContent = passed ? TEMP[id].name : STEP_NAME[i];
+        b.querySelector("b").textContent = passed ? TEMP[id].name : "？";
       }
       b.querySelector("span").textContent = TEMP[id].n;
     });
@@ -819,7 +820,9 @@
       var pack = LEARN[mood];
       line = typeof pack === "string" ? pack : (pack[weather] || pack.cold || pack.hot);
     } else if (finished) {
-      line = "四個情景都完成了。你說出了寒冷、清涼、溫暖、炎熱。";
+      line = "四個情景都完成了。";
+    } else if (mood === "wait") {
+      line = "";
     } else {
       line = SAY[mood];
     }
@@ -830,10 +833,36 @@
     document.getElementById("answerRow").hidden = finished;
     document.getElementById("again").hidden = !finished;
     document.getElementById("ask").textContent = finished
-      ? "可以再玩一次，由寒冷再轉到炎熱。"
+      ? "可以再玩一次。"
       : "說出或輸入這個情景的氣溫。";
     var list = wornList();
-    document.getElementById("say").innerHTML = line + "<small>" + (list.length ? "穿着：" + list.join("、") + "。" : "還未選衫。") + "</small>";
+    var tail = "";
+    if (list.length) tail = "<small>穿着：" + list.join("、") + "。</small>";
+    else if (mode !== "assess") tail = "<small>還未選衫。</small>";
+    var say = document.getElementById("say");
+    say.innerHTML = line + tail;
+    say.hidden = !line && !tail;
+  }
+
+  function shuffle(list) {
+    var a = list.slice();
+    var i;
+    for (i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  function newAssessRound() {
+    deck = shuffle(ORDER);
+    step = 0;
+    weather = deck[0];
+    revealed = false;
+    finished = false;
+    locking = false;
   }
 
   function normWord(s) {
@@ -861,7 +890,7 @@
 
   function layoutWeathers() {
     var box = document.getElementById("weathers");
-    var ids = mode === "learn" ? LEARN_ORDER : ORDER;
+    var ids = mode === "learn" ? LEARN_ORDER : deck;
     ids.forEach(function (id) {
       box.appendChild(box.querySelector('[data-weather="' + id + '"]'));
     });
@@ -877,8 +906,7 @@
     if (hearing) {
       try { hearing.stop(); } catch (err) {}
     }
-    if (mode === "learn" && step === 0 && !finished) weather = "hot";
-    if (mode === "assess") weather = ORDER[step];
+    if (mode === "assess") newAssessRound();
     document.getElementById("word").value = "";
     setJudge("", "");
     hideBookBox();
@@ -911,9 +939,9 @@
     locking = true;
     revealed = true;
     render();
-    var last = step >= ORDER.length - 1;
+    var last = step >= deck.length - 1;
     var mine = ++playToken;
-    setJudge(last ? "答對了，這是炎熱。四個情景都完成了。" : "答對了，這是" + hit.text + "。下一個情景來了。", "ok");
+    setJudge(last ? "答對了，這是" + hit.text + "。四個情景都完成了。" : "答對了，這是" + hit.text + "。下一個情景來了。", "ok");
     window.setTimeout(function () {
       if (mine !== playToken || mode !== "assess") return;
       revealed = false;
@@ -921,11 +949,11 @@
       if (last) finished = true;
       else {
         step += 1;
-        weather = ORDER[step];
+        weather = deck[step];
       }
       locking = false;
       render();
-      if (!finished) setJudge("新的情景來了。請再選衫，然後說出氣溫。", "ok");
+      if (!finished) setJudge("新的情景來了。請說出氣溫。", "ok");
     }, 1200);
   }
 
@@ -998,11 +1026,8 @@
   });
 
   document.getElementById("again").addEventListener("click", function () {
-    step = 0;
-    weather = ORDER[0];
-    revealed = false;
-    finished = false;
-    locking = false;
+    playToken += 1;
+    newAssessRound();
     document.getElementById("word").value = "";
     setJudge("", "");
     render();
