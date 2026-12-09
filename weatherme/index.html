@@ -72,18 +72,28 @@
     background: #fff;
   }
   .ask input:focus-visible { outline: 3px solid #0f3d66; outline-offset: 2px; }
-  .ask-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .ask-actions button {
+  .ask-label { font-size: 16px; font-weight: 700; margin: 2px 0 0; }
+  .ask-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 6px; }
+  .ask-row button, .ask-go {
     min-height: 48px;
-    border: 2px solid var(--line);
-    background: #fff;
     border-radius: 14px;
     font-size: 16px;
     font-weight: 700;
     padding: 6px 4px;
   }
-  .ask-actions button[aria-pressed="true"] { background: var(--sea); color: #fff; border-color: var(--sea); }
-  html.assess .sky-layout { grid-template-columns: 148px minmax(0, 1fr) 148px; }
+  .ask-row button {
+    border: 2px solid var(--line);
+    background: #fff;
+  }
+  .ask-row button[aria-pressed="true"] { background: var(--sea); color: #fff; border-color: var(--sea); }
+  .ask-go {
+    border: 2px solid var(--sea);
+    background: var(--sea);
+    color: #fff;
+    font-size: 18px;
+  }
+  html.assess .sky-layout { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); }
+  html.assess .side-rain, html.assess .side-sky > h2 { display: none; }
   html.assess #badgeStat, html.assess .pstat { display: none; }
   .tip-back {
     position: fixed;
@@ -278,7 +288,7 @@
   .lab-card.raining .stream { animation: dash .55s linear infinite; }
   @media (max-width: 900px) {
     .sky-layout { grid-template-columns: 112px minmax(0, 1fr) 112px; }
-    html.assess .sky-layout { grid-template-columns: 128px minmax(0, 1fr) 128px; }
+    html.assess .sky-layout { grid-template-columns: minmax(210px, 250px) minmax(0, 1fr); }
     .side .choices button {
       flex-direction: column;
       justify-content: center;
@@ -291,8 +301,9 @@
   }
   @media (max-width: 640px) {
     .sky-layout { grid-template-columns: 88px minmax(0, 1fr) 88px; gap: 6px; }
-    html.assess .sky-layout { grid-template-columns: 1fr 1fr; }
-    html.assess .stage-col { grid-column: 1 / -1; order: -1; }
+    html.assess .sky-layout { grid-template-columns: 1fr; }
+    html.assess .stage-col, html.assess .side-sky { grid-column: 1 / -1; }
+    html.assess .stage-col { order: -1; }
     #assessBtn, #fullBtn { font-size: 16px; padding: 8px 10px; }
     .side h2 { font-size: 14px; }
     .side .choices button {
@@ -340,11 +351,17 @@
       <h2>天色和雲量</h2>
       <div class="choices" id="skyChoices"></div>
       <div class="ask" id="skyAsk" hidden>
-        <input id="skyInput" type="text" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="輸入天色和雲量" placeholder="輸入詞語">
-        <div class="ask-actions">
+        <label class="ask-label" for="skyInput">天色和雲量</label>
+        <div class="ask-row">
+          <input id="skyInput" type="text" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="輸入天色和雲量" placeholder="輸入詞語">
           <button type="button" id="skyMic" aria-pressed="false">語音</button>
-          <button type="button" id="skyGo">確定</button>
         </div>
+        <label class="ask-label" for="rainInput">降雨</label>
+        <div class="ask-row">
+          <input id="rainInput" type="text" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="輸入降雨" placeholder="輸入詞語">
+          <button type="button" id="rainMic" aria-pressed="false">語音</button>
+        </div>
+        <button type="button" class="ask-go" id="askGo">確定</button>
       </div>
     </div>
     <div class="stage-col">
@@ -438,13 +455,6 @@
     <div class="side side-rain">
       <h2>降雨</h2>
       <div class="choices" id="rainChoices"></div>
-      <div class="ask" id="rainAsk" hidden>
-        <input id="rainInput" type="text" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="輸入降雨" placeholder="輸入詞語">
-        <div class="ask-actions">
-          <button type="button" id="rainMic" aria-pressed="false">語音</button>
-          <button type="button" id="rainGo">確定</button>
-        </div>
-      </div>
     </div>
     <h2 class="span-all">香港不同地區</h2>
     <div class="places span-all" id="places"></div>
@@ -1652,32 +1662,27 @@ function nextQuestion() {
   $("#skyInput").focus();
 }
 
-function bothCorrect() {
+function submitBoth() {
   const q = QUIZ[quizIndex];
-  const sky = matchTerm($("#skyInput").value, SKIES);
-  const rain = matchTerm($("#rainInput").value, RAINS);
-  return !!(sky && rain && sky.id === q.sky && rain.id === q.rain);
-}
-
-function submitAsk(kind) {
-  const input = $(kind === "sky" ? "#skyInput" : "#rainInput");
-  const items = kind === "sky" ? SKIES : RAINS;
-  const hit = matchTerm(input.value, items);
-  if (!hit) {
-    tipMode = "";
-    showWordTip("請你用書內提供的應用詞。", input.id);
-    return;
+  const fields = [
+    { input: $("#skyInput"), items: SKIES, want: q.sky },
+    { input: $("#rainInput"), items: RAINS, want: q.rain }
+  ];
+  const hits = [];
+  for (const field of fields) {
+    const hit = matchTerm(field.input.value, field.items);
+    if (!hit) {
+      tipMode = "";
+      showWordTip("請你用書內提供的應用詞。", field.input.id);
+      return;
+    }
+    field.input.value = hit.name;
+    hits.push(hit);
   }
-  input.value = hit.name;
-  const q = QUIZ[quizIndex];
-  const want = kind === "sky" ? q.sky : q.rain;
-  if (hit.id !== want) {
+  if (hits[0].id !== fields[0].want || hits[1].id !== fields[1].want) {
+    const wrong = hits[0].id !== fields[0].want ? fields[0].input : fields[1].input;
     tipMode = "";
-    showWordTip("再看一看圖畫。", input.id);
-    return;
-  }
-  if (!bothCorrect()) {
-    if (!$("#wordTip").hidden) dismissTip();
+    showWordTip("再看一看圖畫。", wrong.id);
     return;
   }
   stopListen();
@@ -1742,7 +1747,9 @@ function startListen(kind) {
     syncMics();
     if (!text) return;
     input.value = text.trim();
-    submitAsk(kind);
+    const hit = matchTerm(input.value, items);
+    if (hit) input.value = hit.name;
+    else showWordTip("請你用書內提供的應用詞。", input.id);
   };
   rec.onresult = (event) => {
     let heardFinal = "";
@@ -1791,7 +1798,6 @@ function setAssess(on) {
   $("#skyChoices").hidden = on;
   $("#rainChoices").hidden = on;
   $("#skyAsk").hidden = !on;
-  $("#rainAsk").hidden = !on;
   stopListen();
   dismissTip();
   if (on) {
@@ -1819,16 +1825,16 @@ function setAssess(on) {
 $("#assessBtn").addEventListener("click", () => {
   setAssess($("#assessBtn").getAttribute("aria-pressed") !== "true");
 });
-[["sky", "#skyInput", "#skyGo", "#skyMic"], ["rain", "#rainInput", "#rainGo", "#rainMic"]].forEach(([kind, field, go, mic]) => {
+[["sky", "#skyInput", "#skyMic"], ["rain", "#rainInput", "#rainMic"]].forEach(([kind, field, mic]) => {
   $(field).addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      submitAsk(kind);
+      submitBoth();
     }
   });
-  $(go).addEventListener("click", () => submitAsk(kind));
   $(mic).addEventListener("click", () => startListen(kind));
 });
+$("#askGo").addEventListener("click", submitBoth);
 $("#wordTipOk").addEventListener("click", hideWordTip);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("#wordTip").hidden) hideWordTip();
