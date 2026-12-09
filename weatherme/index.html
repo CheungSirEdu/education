@@ -84,6 +84,7 @@
   }
   .ask-actions button[aria-pressed="true"] { background: var(--sea); color: #fff; border-color: var(--sea); }
   html.assess .sky-layout { grid-template-columns: 148px minmax(0, 1fr) 148px; }
+  html.assess #badgeStat, html.assess .pstat { display: none; }
   .tip-back {
     position: fixed;
     inset: 0;
@@ -703,6 +704,9 @@ let lastMine = 0;
 let plantScore = 0;
 let potShown = 1;
 let potToken = 0;
+let quizActive = false;
+let quizIndex = 0;
+let quizSaved = null;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const $ = (s) => document.querySelector(s);
@@ -1020,8 +1024,10 @@ function applyScene() {
     : level === 1
       ? `${where}${sky.name}，正在下微雨。`
       : `${where}${sky.name}，${sky.line}`;
-  $("#skySay").textContent = seen + contrast(place);
-  $("#scene").setAttribute("aria-label", $("#skySay").textContent);
+  const line = quizActive ? quizLine() : seen + contrast(place);
+  if (quizActive) $("#badgeStat").textContent = "";
+  $("#skySay").textContent = line;
+  $("#scene").setAttribute("aria-label", line);
 }
 
 function contrast(place) {
@@ -1058,7 +1064,7 @@ function paintPlaces() {
     const level = placeRain[p.id] || 0;
     el.setAttribute("aria-pressed", p.id === focus ? "true" : "false");
     el.querySelector(".mini").innerHTML = mini(level, p.id);
-    el.querySelector(".pstat").textContent = STAT[level];
+    el.querySelector(".pstat").textContent = quizActive ? "" : STAT[level];
   });
 }
 
@@ -1532,11 +1538,28 @@ document.addEventListener("visibilitychange", () => {
   } else if (page === "sky") armMove();
 });
 
+const QUIZ = [
+  { sky: "sun", rain: "none" },
+  { sky: "bright", rain: "drizzle" },
+  { sky: "few", rain: "rain" },
+  { sky: "cloudy", rain: "heavy" },
+  { sky: "dense", rain: "shower", clue: "來得快，一會兒就停。" },
+  { sky: "overcast", rain: "storm" }
+];
+const RAIN_LEVEL = { none: 0, drizzle: 1, rain: 2, heavy: 3, shower: 2, storm: 4 };
+
+function quizLine() {
+  const q = QUIZ[quizIndex];
+  const clue = q.clue ? q.clue : "看看圖畫。";
+  return `第 ${quizIndex + 1} 題，共 ${QUIZ.length} 題。${clue}用書內的詞語說出天色和降雨。`;
+}
+
 const TERM_ALIAS = {
   "無雨": "沒有雨",
   "晴天": "陽光充沛",
   "陰天": "天陰",
-  "小雲": "少雲"
+  "小雲": "少雲",
+  "聚雨": "驟雨"
 };
 
 function normalizeTerm(raw) {
@@ -1553,6 +1576,7 @@ function normalizeTerm(raw) {
 function coreTerm(raw) {
   let text = normalizeTerm(raw);
   text = text.replace(/^(今天|而家|現在|正在|就是|是|有)+/, "");
+  text = text.replace(/^下(?=沒有雨|無雨|微雨|大雨|驟雨|聚雨|雷暴|雨)/, "");
   text = text.replace(/(了|呀|啊|呢|嗎|哦|喔|吧)+$/, "");
   return TERM_ALIAS[text] || text;
 }
@@ -1564,19 +1588,75 @@ function matchTerm(raw, items) {
 }
 
 let tipFrom = "";
-function showWordTip(text, from) {
+let tipMode = "";
+function showWordTip(text, from, okLabel) {
   tipFrom = from || "";
   $("#wordTipText").textContent = text;
+  $("#wordTipOk").textContent = okLabel || "知道了";
   $("#wordTip").hidden = false;
   $("#wordTipOk").focus();
 }
-function hideWordTip() {
-  const wasOpen = !$("#wordTip").hidden;
-  $("#wordTip").hidden = true;
-  if (!wasOpen) return;
-  const back = tipFrom ? document.getElementById(tipFrom) : null;
+function dismissTip() {
+  tipMode = "";
   tipFrom = "";
+  $("#wordTip").hidden = true;
+  $("#wordTipOk").textContent = "知道了";
+}
+function hideWordTip() {
+  const mode = tipMode;
+  const wasOpen = !$("#wordTip").hidden;
+  const backId = tipFrom;
+  dismissTip();
+  if (!wasOpen) return;
+  if (mode === "next") {
+    nextQuestion();
+    return;
+  }
+  if (mode === "done") {
+    quizIndex = 0;
+    askQuestion();
+    $("#skyInput").focus();
+    return;
+  }
+  const back = backId ? document.getElementById(backId) : null;
   if (back) back.focus();
+}
+
+function syncChoiceButtons() {
+  document.querySelectorAll("#skyChoices button").forEach(b => b.setAttribute("aria-pressed", b.dataset.sky === skyId ? "true" : "false"));
+  document.querySelectorAll("#rainChoices button").forEach(b => b.setAttribute("aria-pressed", b.dataset.rain === rainId ? "true" : "false"));
+}
+
+function askQuestion() {
+  const q = QUIZ[quizIndex];
+  skyId = q.sky;
+  rainId = q.rain;
+  const level = RAIN_LEVEL[q.rain];
+  placeRain = Object.fromEntries(PLACES.map(p => [p.id, level]));
+  syncChoiceButtons();
+  $("#skyInput").value = "";
+  $("#rainInput").value = "";
+  stopMove();
+  applyScene();
+  paintPlaces();
+}
+
+function nextQuestion() {
+  quizIndex += 1;
+  if (quizIndex >= QUIZ.length) {
+    tipMode = "done";
+    showWordTip("全部題目都答對了。", "skyInput", "確定");
+    return;
+  }
+  askQuestion();
+  $("#skyInput").focus();
+}
+
+function bothCorrect() {
+  const q = QUIZ[quizIndex];
+  const sky = matchTerm($("#skyInput").value, SKIES);
+  const rain = matchTerm($("#rainInput").value, RAINS);
+  return !!(sky && rain && sky.id === q.sky && rain.id === q.rain);
 }
 
 function submitAsk(kind) {
@@ -1584,12 +1664,25 @@ function submitAsk(kind) {
   const items = kind === "sky" ? SKIES : RAINS;
   const hit = matchTerm(input.value, items);
   if (!hit) {
+    tipMode = "";
     showWordTip("請你用書內提供的應用詞。", input.id);
     return;
   }
-  hideWordTip();
-  if (kind === "sky") selectSky(hit.id);
-  else selectRain(hit.id);
+  input.value = hit.name;
+  const q = QUIZ[quizIndex];
+  const want = kind === "sky" ? q.sky : q.rain;
+  if (hit.id !== want) {
+    tipMode = "";
+    showWordTip("再看一看圖畫。", input.id);
+    return;
+  }
+  if (!bothCorrect()) {
+    if (!$("#wordTip").hidden) dismissTip();
+    return;
+  }
+  stopListen();
+  tipMode = "next";
+  showWordTip("答對了。", "skyInput", "確定");
 }
 
 let listen = null;
@@ -1608,6 +1701,17 @@ function stopListen() {
   try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.stop(); } catch (err) {}
   syncMics();
 }
+function pickHeard(result, items) {
+  let fallback = "";
+  for (let i = 0; i < result.length; i++) {
+    const alt = (result[i].transcript || "").trim();
+    if (!alt) continue;
+    if (!fallback) fallback = alt;
+    if (matchTerm(alt, items)) return alt;
+  }
+  return fallback;
+}
+
 function startListen(kind) {
   if (listen && listen.kind === kind) {
     stopListen();
@@ -1616,40 +1720,61 @@ function startListen(kind) {
   stopListen();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const input = $(kind === "sky" ? "#skyInput" : "#rainInput");
-  if (!SR) {
+  const items = kind === "sky" ? SKIES : RAINS;
+  if (!SR || !window.isSecureContext) {
     showWordTip("這部裝置未能使用語音，請用文字輸入。", input.id);
     return;
   }
   const rec = new SR();
   rec.lang = "zh-HK";
-  rec.interimResults = false;
+  rec.interimResults = true;
   rec.continuous = false;
-  listen = { kind, rec, got: "" };
+  if ("maxAlternatives" in rec) rec.maxAlternatives = 5;
+  let finalText = "";
+  let interim = "";
+  let settled = false;
+  listen = { kind, rec };
   syncMics();
-  rec.onresult = (event) => {
-    if (!listen || listen.rec !== rec) return;
-    listen.got = (event.results[0] && event.results[0][0].transcript) || "";
-  };
-  rec.onerror = (event) => {
-    if (!listen || listen.rec !== rec) return;
-    const code = event.error;
-    if (code === "aborted" || code === "no-speech") return;
-    listen.got = "";
-    if (code === "not-allowed" || code === "service-not-allowed") {
-      showWordTip("尚未允許使用麥克風，請用文字輸入。", input.id);
-    } else if (code === "network") {
-      showWordTip("語音需要網絡，請用文字輸入。", input.id);
-    } else {
-      showWordTip("未能聽到語音，請用文字輸入。", input.id);
-    }
-  };
-  rec.onend = () => {
-    const text = listen && listen.rec === rec ? listen.got : "";
+  const finish = (text) => {
+    if (settled) return;
+    settled = true;
     if (listen && listen.rec === rec) listen = null;
     syncMics();
     if (!text) return;
     input.value = text.trim();
     submitAsk(kind);
+  };
+  rec.onresult = (event) => {
+    let heardFinal = "";
+    let heardMid = "";
+    for (let i = 0; i < event.results.length; i++) {
+      const piece = pickHeard(event.results[i], items);
+      if (event.results[i].isFinal) heardFinal += piece;
+      else heardMid += piece;
+    }
+    if (heardFinal) finalText = heardFinal;
+    if (heardMid) interim = heardMid;
+  };
+  rec.onerror = (event) => {
+    const code = event.error;
+    if (code === "aborted" || code === "no-speech") return;
+    settled = true;
+    finalText = "";
+    interim = "";
+    if (listen && listen.rec === rec) listen = null;
+    syncMics();
+    if (code === "not-allowed" || code === "service-not-allowed") {
+      showWordTip("尚未允許使用麥克風，請用文字輸入。", input.id);
+    } else if (code === "network") {
+      showWordTip("語音需要網絡，請用文字輸入。", input.id);
+    } else if (code === "language-not-supported") {
+      showWordTip("這部裝置未能使用粵語語音，請用文字輸入。", input.id);
+    } else {
+      showWordTip("未能聽到語音，請用文字輸入。", input.id);
+    }
+  };
+  rec.onend = () => {
+    setTimeout(() => finish((finalText || interim).trim()), 400);
   };
   try { rec.start(); } catch (err) {
     listen = null;
@@ -1667,10 +1792,28 @@ function setAssess(on) {
   $("#rainChoices").hidden = on;
   $("#skyAsk").hidden = !on;
   $("#rainAsk").hidden = !on;
-  if (!on) {
-    stopListen();
-    hideWordTip();
+  stopListen();
+  dismissTip();
+  if (on) {
+    if (page !== "sky") showPage("sky");
+    quizSaved = { skyId, rainId, focus, placeRain: Object.assign({}, placeRain) };
+    quizActive = true;
+    quizIndex = 0;
+    askQuestion();
+    return;
   }
+  quizActive = false;
+  if (quizSaved) {
+    skyId = quizSaved.skyId;
+    rainId = quizSaved.rainId;
+    focus = quizSaved.focus;
+    placeRain = quizSaved.placeRain;
+    quizSaved = null;
+  }
+  syncChoiceButtons();
+  applyScene();
+  paintPlaces();
+  if (page === "sky") armMove();
 }
 
 $("#assessBtn").addEventListener("click", () => {
