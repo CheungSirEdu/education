@@ -29,6 +29,18 @@
       "p4-sci",
       "kits"
     ],
+    "p2-sci": [
+      "p2-l3",
+      "p2-l4",
+      "p2-l5",
+      "p2-assess",
+      "p2-cross"
+    ],
+    "p4-sci": [
+      "p4-l5",
+      "p4-l16",
+      "p4-cross"
+    ],
     "ict": [
       "p4-ict",
       "p5-ict"
@@ -47,16 +59,24 @@
     "pre1": [
       "stars"
     ],
-    "p2-sci": [
+    "p2-l3": [
+      "mungbean",
+      "beanlog"
+    ],
+    "p2-l4": [
+      "env"
+    ],
+    "p2-l5": [
       "weather",
       "weatherme",
-      "env",
-      "living",
-      "mungbean",
-      "beanlog",
-      "jump",
-      "p2jump",
       "wind"
+    ],
+    "p2-assess": [
+      "living"
+    ],
+    "p2-cross": [
+      "jump",
+      "p2jump"
     ],
     "spaceplant": [
       "spaceplant"
@@ -64,9 +84,13 @@
     "oneflower": [
       "oneflower"
     ],
-    "p4-sci": [
-      "foodchain",
-      "drift",
+    "p4-l5": [
+      "foodchain"
+    ],
+    "p4-l16": [
+      "drift"
+    ],
+    "p4-cross": [
       "engineer"
     ],
     "pdir": [
