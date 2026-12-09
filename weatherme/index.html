@@ -92,6 +92,10 @@
     color: #fff;
     font-size: 18px;
   }
+  .ask-reveal {
+    background: #fff;
+    color: var(--sea);
+  }
   html.assess .sky-layout { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); }
   html.assess .side-rain, html.assess .side-sky > h2 { display: none; }
   html.assess #badgeStat, html.assess .pstat { display: none; }
@@ -381,6 +385,7 @@
           <button type="button" id="rainMic" aria-pressed="false">語音</button>
         </div>
         <button type="button" class="ask-go" id="askGo">確定</button>
+        <button type="button" class="ask-go ask-reveal" id="askReveal" hidden>正確答案</button>
       </div>
     </div>
     <div class="stage-col">
@@ -1631,6 +1636,7 @@ function currentQuiz() {
 }
 function startRound() {
   quizIndex = 0;
+  quizPeeked = false;
   shuffleQuiz();
   askQuestion();
 }
@@ -1644,8 +1650,47 @@ const TERM_ALIAS = {
   "無雨": "沒有雨",
   "晴天": "陽光充沛",
   "陰天": "天陰",
+  "天色陰": "天陰",
+  "天色陰暗": "天陰",
+  "陰暗": "天陰",
+  "烏雲": "天陰",
+  "烏雲密布": "天陰",
   "小雲": "少雲",
-  "聚雨": "驟雨"
+  "雲少": "少雲",
+  "少少雲": "少雲",
+  "幾朵雲": "少雲",
+  "有幾朵雲": "少雲",
+  "雲多": "多雲",
+  "好多雲": "多雲",
+  "雲很多": "多雲",
+  "雲好多": "多雲",
+  "大部分有雲": "多雲",
+  "厚雲": "密雲",
+  "雲厚": "密雲",
+  "雲層厚": "密雲",
+  "雲又多又厚": "密雲",
+  "落雨": "雨",
+  "有雨": "雨",
+  "細雨": "微雨",
+  "小雨": "微雨",
+  "毛毛雨": "微雨",
+  "微微雨": "微雨",
+  "聚雨": "驟雨",
+  "陣雨": "驟雨",
+  "打雷": "雷暴",
+  "行雷": "雷暴",
+  "雷雨": "雷暴",
+  "有雷": "雷暴",
+  "好大雨": "大雨",
+  "雨好大": "大雨",
+  "雨很大": "大雨"
+};
+const SKY_ALSO = {
+  drizzle: ["few", "cloudy", "dense", "overcast"],
+  rain: ["few", "cloudy", "dense", "overcast"],
+  heavy: ["cloudy", "dense", "overcast"],
+  shower: ["cloudy", "dense", "overcast"],
+  storm: ["cloudy", "dense", "overcast"]
 };
 
 function normalizeTerm(raw) {
@@ -1661,9 +1706,13 @@ function normalizeTerm(raw) {
 
 function coreTerm(raw) {
   let text = normalizeTerm(raw);
-  text = text.replace(/^(今天|而家|現在|正在|就是|是|有)+/, "");
-  text = text.replace(/^下(?=沒有雨|無雨|微雨|大雨|驟雨|聚雨|雷暴|雨)/, "");
-  text = text.replace(/(了|呀|啊|呢|嗎|哦|喔|吧)+$/, "");
+  let prev = "";
+  while (text !== prev) {
+    prev = text;
+    text = text.replace(/^(今日|今天|而家|現在|正在|就是|是|係|大概|大約|應該|我覺得|我認為)+/, "");
+    text = text.replace(/^(落|下)(?=沒有雨|無雨|微雨|細雨|小雨|毛毛雨|大雨|驟雨|聚雨|陣雨|雷暴|雷雨|雨)/, "");
+    text = text.replace(/(了|呀|啊|呢|嗎|哦|喔|吧|嘅)+$/, "");
+  }
   return TERM_ALIAS[text] || text;
 }
 
@@ -1671,6 +1720,12 @@ function matchTerm(raw, items) {
   const text = coreTerm(raw);
   if (!text) return null;
   return items.find(item => item.name === text) || null;
+}
+function skyAccepted(hit, q) {
+  if (!hit) return false;
+  if (hit.id === q.sky) return true;
+  const also = SKY_ALSO[q.rain] || [];
+  return also.indexOf(hit.id) !== -1;
 }
 
 let tipFrom = "";
@@ -1712,6 +1767,16 @@ function syncChoiceButtons() {
   document.querySelectorAll("#rainChoices button").forEach(b => b.setAttribute("aria-pressed", b.dataset.rain === rainId ? "true" : "false"));
 }
 
+let quizMiss = 0;
+let quizPeeked = false;
+function resetReveal() {
+  quizMiss = 0;
+  $("#askReveal").hidden = true;
+}
+function noteMiss() {
+  quizMiss += 1;
+  if (quizMiss >= 3) $("#askReveal").hidden = false;
+}
 function askQuestion() {
   const q = currentQuiz();
   skyId = q.sky;
@@ -1721,6 +1786,7 @@ function askQuestion() {
   syncChoiceButtons();
   $("#skyInput").value = "";
   $("#rainInput").value = "";
+  resetReveal();
   stopMove();
   applyScene();
   paintPlaces();
@@ -1730,7 +1796,7 @@ function nextQuestion() {
   quizIndex += 1;
   if (quizIndex >= QUIZ.length) {
     tipMode = "done";
-    showWordTip("全部題目都答對了。", "skyInput", "確定");
+    showWordTip(quizPeeked ? "這一輪做完了。" : "全部題目都答對了。", "skyInput", "確定");
     return;
   }
   askQuestion();
@@ -1748,21 +1814,32 @@ function submitBoth() {
     const hit = matchTerm(field.input.value, field.items);
     if (!hit) {
       tipMode = "";
+      noteMiss();
       showWordTip("請你用書內提供的應用詞。", field.input.id);
       return;
     }
     field.input.value = hit.name;
     hits.push(hit);
   }
-  if (hits[0].id !== fields[0].want || hits[1].id !== fields[1].want) {
-    const wrong = hits[0].id !== fields[0].want ? fields[0].input : fields[1].input;
+  if (!skyAccepted(hits[0], q) || hits[1].id !== fields[1].want) {
+    const wrong = skyAccepted(hits[0], q) ? fields[1].input : fields[0].input;
     tipMode = "";
+    noteMiss();
     showWordTip("再看一看圖畫。", wrong.id);
     return;
   }
   stopListen();
   tipMode = "next";
   showWordTip("答對了。", "skyInput", "確定");
+}
+function revealAnswer() {
+  const q = currentQuiz();
+  const sky = SKIES.find(item => item.id === q.sky);
+  const rain = RAINS.find(item => item.id === q.rain);
+  quizPeeked = true;
+  stopListen();
+  tipMode = "next";
+  showWordTip("正確答案：天色是" + sky.name + "，降雨是" + rain.name + "。", "skyInput", "下一題");
 }
 
 let listen = null;
@@ -1909,6 +1986,7 @@ $("#assessBtn").addEventListener("click", () => {
   $(mic).addEventListener("click", () => startListen(kind));
 });
 $("#askGo").addEventListener("click", submitBoth);
+$("#askReveal").addEventListener("click", revealAnswer);
 $("#wordTipOk").addEventListener("click", hideWordTip);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("#wordTip").hidden) hideWordTip();
