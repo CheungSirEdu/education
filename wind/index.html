@@ -238,7 +238,7 @@
     <button type="button" class="choice" data-wind="storm">暴風</button>
   </div>
   <form class="answer" id="answer">
-    <input id="answerText" type="text" inputmode="text" autocomplete="off" enterkeyhint="done" placeholder="輸入：輕微、和緩、強風、暴風" aria-label="用文字答風力">
+    <input id="answerText" type="text" inputmode="text" autocomplete="off" enterkeyhint="done" placeholder="在這裡輸入" aria-label="用文字答風力">
     <button type="submit" class="send">文字答</button>
     <button type="button" class="mic" id="mic">語音答</button>
   </form>
@@ -506,7 +506,7 @@ function newQuestion() {
   snapView();
   clearPressed();
   nextBtn.hidden = true;
-  showText("看一看海面和旗。", "用語音或文字，說出輕微、和緩、強風或暴風。");
+  showText("看一看海面和旗。", "用語音或文字作答。");
 }
 function heardKey(text) {
   const s = String(text || "").replace(/\s/g, "");
@@ -527,11 +527,11 @@ function answerWith(text) {
 function markQuiz(key) {
   if (mode !== "quiz" || quizLocked) return;
   if (!key) {
-    showText("要說出輕微、和緩、強風或暴風。", "看一看海面和旗，再試一次。");
+    showText("再試一次。", "看一看海面和旗。");
     return;
   }
   if (key !== quizAnswer) {
-    showText("這不是" + LEVEL[key].name + "。", "再看一看海面和旗。");
+    showText("再看一看海面和旗。", "再試一次。");
     return;
   }
   quizLocked = true;
@@ -566,7 +566,7 @@ function startMic() {
   if (mode !== "quiz" || quizLocked) return;
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Rec) {
-    showText("這部裝置未開到語音。", "請在空格打字：輕微、和緩、強風或暴風。");
+    showText("這部裝置未開到語音。", "請在空格打字作答。");
     answerText.focus();
     return;
   }
