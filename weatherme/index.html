@@ -716,6 +716,7 @@ let potShown = 1;
 let potToken = 0;
 let quizActive = false;
 let quizIndex = 0;
+let quizOrder = [];
 let quizSaved = null;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -1558,8 +1559,25 @@ const QUIZ = [
 ];
 const RAIN_LEVEL = { none: 0, drizzle: 1, rain: 2, heavy: 3, shower: 2, storm: 4 };
 
+function shuffleQuiz() {
+  quizOrder = QUIZ.map((_, i) => i);
+  for (let i = quizOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const keep = quizOrder[i];
+    quizOrder[i] = quizOrder[j];
+    quizOrder[j] = keep;
+  }
+}
+function currentQuiz() {
+  return QUIZ[quizOrder[quizIndex]];
+}
+function startRound() {
+  quizIndex = 0;
+  shuffleQuiz();
+  askQuestion();
+}
 function quizLine() {
-  const q = QUIZ[quizIndex];
+  const q = currentQuiz();
   const clue = q.clue ? q.clue : "看看圖畫。";
   return `第 ${quizIndex + 1} 題，共 ${QUIZ.length} 題。${clue}用書內的詞語說出天色和降雨。`;
 }
@@ -1623,8 +1641,7 @@ function hideWordTip() {
     return;
   }
   if (mode === "done") {
-    quizIndex = 0;
-    askQuestion();
+    startRound();
     $("#skyInput").focus();
     return;
   }
@@ -1638,7 +1655,7 @@ function syncChoiceButtons() {
 }
 
 function askQuestion() {
-  const q = QUIZ[quizIndex];
+  const q = currentQuiz();
   skyId = q.sky;
   rainId = q.rain;
   const level = RAIN_LEVEL[q.rain];
@@ -1663,7 +1680,7 @@ function nextQuestion() {
 }
 
 function submitBoth() {
-  const q = QUIZ[quizIndex];
+  const q = currentQuiz();
   const fields = [
     { input: $("#skyInput"), items: SKIES, want: q.sky },
     { input: $("#rainInput"), items: RAINS, want: q.rain }
@@ -1804,8 +1821,7 @@ function setAssess(on) {
     if (page !== "sky") showPage("sky");
     quizSaved = { skyId, rainId, focus, placeRain: Object.assign({}, placeRain) };
     quizActive = true;
-    quizIndex = 0;
-    askQuestion();
+    startRound();
     return;
   }
   quizActive = false;
