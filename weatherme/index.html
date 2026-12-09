@@ -266,14 +266,31 @@
     margin-top: 8px;
   }
   .pot-row svg { width: 100%; height: auto; display: block; }
-  #drops line { animation: dash .85s linear infinite; }
+  #drops > g { opacity: 0; }
+  #drops line { animation: dash .8s linear infinite; }
+  #rainDrizzle line { animation-duration: 1.8s; stroke: #5aa9d6; }
+  #rainSteady line { animation-duration: .75s; stroke: #2f7eb8; }
+  #rainHeavy line { animation-duration: .34s; stroke: #e7f6ff; }
+  #rainShower line { animation-duration: .36s; stroke: #d7f3ff; }
+  #rainStorm line { animation-duration: .26s; stroke: #f7fbff; }
+  .scene[data-kind="drizzle"] #rainDrizzle,
+  .scene[data-kind="rain"] #rainSteady,
+  .scene[data-kind="heavy"] #rainHeavy,
+  .scene[data-kind="shower"] #rainShower,
+  .scene[data-kind="storm"] #rainStorm { opacity: 1; }
+  .scene[data-kind="shower"] #rainShower { animation: showerPass 2.6s ease-in-out infinite; }
+  .scene[data-kind="shower"] #showerCloud { opacity: 1; }
+  #showerCloud, #skyFlash { opacity: 0; pointer-events: none; }
+  .scene[data-kind="storm"] #skyFlash { animation: skyFlash 1.15s infinite; }
   #pourStream { stroke-dasharray: 8 10; animation: dash .4s linear infinite; }
-  .scene[data-rain="1"] #drops line { animation-duration: 1.45s; }
-  .scene[data-rain="3"] #drops line, .scene[data-rain="4"] #drops line { animation-duration: .48s; }
-  .scene[data-rain="0"] #drops { opacity: 0; }
-  .scene[data-rain="1"] #drops .b1, .scene[data-rain="1"] #drops .b2 { opacity: 0; }
-  .scene[data-rain="2"] #drops .b2 { opacity: 0; }
   @keyframes dash { to { stroke-dashoffset: -88; } }
+  @keyframes showerPass {
+    0% { transform: translateX(-120px); opacity: .15; }
+    18% { opacity: 1; }
+    72% { opacity: 1; }
+    100% { transform: translateX(90px); opacity: .2; }
+  }
+  @keyframes skyFlash { 0%, 38%, 100% { opacity: 0; } 46% { opacity: .62; } 54% { opacity: 0; } 62% { opacity: .4; } }
   #rays { transform-box: fill-box; transform-origin: center; animation: spin 16s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .cloud { transform-box: fill-box; transform-origin: center; animation: drift 9s ease-in-out infinite alternate; }
@@ -323,8 +340,10 @@
     .modes button, .subnav button { font-size: 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    #drops line, #pourStream, #rays, .cloud, .swim, .bolt.on, .lab-card.raining .stream { animation: none; }
+    #drops line, #pourStream, #rays, .cloud, .swim, .bolt.on, .lab-card.raining .stream, #rainShower, #skyFlash { animation: none; }
     .bolt.on { opacity: 1; }
+    .scene[data-kind="shower"] #rainShower { opacity: 1; transform: none; }
+    .scene[data-kind="storm"] #skyFlash { opacity: .18; }
   }
 </style>
 </head>
@@ -411,6 +430,12 @@
           <ellipse cx="600" cy="56" rx="90" ry="28"/>
         </g>
         <rect id="greyBand" x="0" y="0" width="900" height="250" fill="#6d7c8c" opacity="0"/>
+        <g id="showerCloud" opacity="0">
+          <ellipse cx="690" cy="78" rx="150" ry="52" fill="#6f8294"/>
+          <ellipse cx="590" cy="108" rx="90" ry="36" fill="#8496a8"/>
+          <ellipse cx="790" cy="112" rx="78" ry="30" fill="#7d909f"/>
+        </g>
+        <rect id="skyFlash" x="0" y="0" width="900" height="300" fill="#fff" opacity="0"/>
         <ellipse cx="180" cy="400" rx="240" ry="64" fill="#9ed08a"/>
         <ellipse cx="640" cy="408" rx="300" ry="72" fill="#b4d998"/>
         <rect id="ground" x="0" y="400" width="900" height="120" fill="#c5e6a6"/>
@@ -734,7 +759,7 @@ function icon(kind) {
     drizzle: ["#b7c9d6", .2, 2],
     rain: ["#8eafc4", 0, 3],
     heavy: ["#60788c", 0, 4],
-    shower: ["#8ec4ea", .85, 1],
+    shower: ["#9fd4f6", 0, 1],
     storm: ["#445566", 0, 4]
   }[kind];
   const [bg, sun, nCloud] = sky;
@@ -747,11 +772,13 @@ function icon(kind) {
   }
   const sunSvg = sun > 0 ? `<circle cx="24" cy="24" r="12" fill="#ffd45a" opacity="${sun}"/>` : "";
   let rain = "";
-  if (kind === "drizzle") rain = `<circle cx="40" cy="52" r="2" fill="#4aa3e0"/><circle cx="70" cy="58" r="2" fill="#4aa3e0"/>`;
-  if (kind === "rain" || kind === "shower") rain = [30, 48, 66, 84].map(x => `<line x1="${x}" y1="48" x2="${x - 4}" y2="62" stroke="#4aa3e0" stroke-width="2" stroke-linecap="round"/>`).join("");
-  if (kind === "heavy" || kind === "storm") rain = [24, 40, 56, 72, 88, 104].map(x => `<line x1="${x}" y1="46" x2="${x - 5}" y2="64" stroke="#7ec8f0" stroke-width="2.4" stroke-linecap="round"/>`).join("");
-  const bolt = kind === "storm" ? `<polygon points="62,16 52,36 60,36 48,56 74,32 64,32 78,16" fill="#fff4b0"/>` : "";
-  const showerSun = kind === "shower" ? `<circle cx="96" cy="18" r="8" fill="#ffd45a"/>` : "";
+  if (kind === "drizzle") rain = [34, 58, 82].map(x => `<circle cx="${x}" cy="${50 + (x % 3) * 4}" r="2.2" fill="#5aa9d6"/>`).join("");
+  if (kind === "rain") rain = [22, 42, 62, 82, 102].map(x => `<line x1="${x}" y1="44" x2="${x - 4}" y2="64" stroke="#2f7eb8" stroke-width="2.2" stroke-linecap="round"/>`).join("");
+  if (kind === "heavy") rain = [16, 32, 48, 64, 80, 96, 112].map(x => `<line x1="${x}" y1="40" x2="${x - 7}" y2="66" stroke="#d7f3ff" stroke-width="3.2" stroke-linecap="round"/>`).join("");
+  if (kind === "shower") rain = [78, 92, 106].map(x => `<line x1="${x}" y1="36" x2="${x - 5}" y2="66" stroke="#d7f3ff" stroke-width="3.4" stroke-linecap="round"/>`).join("");
+  if (kind === "storm") rain = [18, 36, 54, 72, 90, 108].map(x => `<line x1="${x}" y1="42" x2="${x - 8}" y2="68" stroke="#f7fbff" stroke-width="3" stroke-linecap="round"/>`).join("");
+  const bolt = kind === "storm" ? `<polygon points="58,8 46,30 56,30 40,58 78,26 64,26 82,8" fill="#fff4b0"/>` : "";
+  const showerSun = kind === "shower" ? `<circle cx="28" cy="20" r="12" fill="#ffd45a"/>` : "";
   return `<svg viewBox="0 0 120 72" aria-hidden="true"><rect width="120" height="72" fill="${bg}"/>${sunSvg}${showerSun}${clouds}${bolt}${rain}</svg>`;
 }
 
@@ -954,47 +981,76 @@ function miniMark(id) {
 }
 
 function mini(level, placeId) {
-  const look = sceneLook();
-  const top = level >= 4 ? "#445566" : level >= 3 ? "#60788c" : level >= 2 ? "#8eafc4" : level === 1 ? "#b7c9d6" : look.top;
-  const sunOp = level >= 2 ? 0 : level === 1 ? .25 : look.sun;
+  const kind = rainKind(level);
+  const sky = LOOK[skyId];
+  let top = sky.top;
+  let sun = sky.sun;
+  if (kind === "rain") { top = "#7f97aa"; sun = 0; }
+  if (kind === "heavy") { top = "#4e6274"; sun = 0; }
+  if (kind === "storm") { top = "#2c3644"; sun = 0; }
+  if (kind === "shower") sun = Math.max(sun, .95);
   let rain = "";
-  const n = level === 1 ? 3 : level === 2 ? 5 : level >= 3 ? 8 : 0;
-  for (let i = 0; i < n; i++) rain += `<line x1="${16 + i * 16}" y1="28" x2="${12 + i * 16}" y2="48" stroke="#e8f6ff" stroke-width="2" stroke-linecap="round"/>`;
-  const bolt = level === 4 ? `<polygon points="78,8 68,28 76,28 64,48 90,24 80,24 96,8" fill="#fff4b0"/>` : "";
+  if (kind === "drizzle") rain = [48, 80, 112].map(x => `<circle cx="${x}" cy="36" r="2.2" fill="#5aa9d6"/>`).join("");
+  if (kind === "rain") rain = [22, 50, 78, 106, 134].map(x => `<line x1="${x}" y1="24" x2="${x - 5}" y2="50" stroke="#2f7eb8" stroke-width="2" stroke-linecap="round"/>`).join("");
+  if (kind === "heavy" || kind === "storm") rain = [12, 32, 52, 72, 92, 112, 132, 150].map(x => `<line x1="${x}" y1="18" x2="${x - 8}" y2="56" stroke="#e7f6ff" stroke-width="3" stroke-linecap="round"/>`).join("");
+  if (kind === "shower") rain = [104, 120, 136, 152].map(x => `<line x1="${x}" y1="22" x2="${x - 6}" y2="58" stroke="#d7f3ff" stroke-width="3" stroke-linecap="round"/>`).join("");
+  const bolt = kind === "storm" ? `<polygon points="78,6 66,28 76,28 62,50 96,22 82,22 100,6" fill="#fff4b0"/>` : "";
   return `<svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="${top}"/>
-    <circle cx="24" cy="20" r="10" fill="#ffd45a" opacity="${sunOp}"/>
-    <ellipse cx="78" cy="18" rx="20" ry="10" fill="#fff" opacity="${level ? 1 : look.clouds[1]}"/>
+    <circle cx="24" cy="20" r="10" fill="#ffd45a" opacity="${sun}"/>
+    <ellipse cx="78" cy="18" rx="20" ry="10" fill="#fff" opacity="${kind === "none" ? sky.clouds[1] : 1}"/>
     ${miniMark(placeId)}
     ${bolt}${rain}
   </svg>`;
 }
 
+function dropLine(x, y1, y2, w, dash, delay, slant) {
+  return `<line x1="${x}" y1="${y1}" x2="${x - slant}" y2="${y2}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${dash}" style="animation-delay:${delay}s"/>`;
+}
+
 function buildDrops() {
-  let html = "";
-  for (let i = 0; i < 26; i++) {
-    const x = 36 + (i * 103) % 840;
-    const band = i % 3;
-    html += `<line class="drop b${band}" x1="${x}" y1="0" x2="${x - 28}" y2="400" stroke="#d7f1ff" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="11 48" style="animation-delay:${(i % 6) * 0.14}s"/>`;
-  }
-  $("#drops").innerHTML = html;
+  const drizzle = [];
+  for (let i = 0; i < 9; i++) drizzle.push(dropLine(70 + i * 86, 36, 190, 2, "4 78", (i % 5) * .22, 5));
+  const rain = [];
+  for (let i = 0; i < 16; i++) rain.push(dropLine(30 + (i * 109) % 860, 0, 430, 3.2, "18 42", (i % 6) * .12, 16));
+  const heavy = [];
+  for (let i = 0; i < 34; i++) heavy.push(dropLine(16 + (i * 55) % 890, -30, 450, 5.5, "34 14", (i % 8) * .05, 40));
+  const shower = [];
+  for (let i = 0; i < 18; i++) shower.push(dropLine(560 + (i % 6) * 42, (i % 3) * 16, 420, 5, "26 16", (i % 5) * .07, 24));
+  const storm = [];
+  for (let i = 0; i < 36; i++) storm.push(dropLine(10 + (i * 51) % 900, -40, 460, 6, "40 12", (i % 8) * .04, 48));
+  $("#drops").innerHTML = `<g id="rainDrizzle">${drizzle.join("")}</g><g id="rainSteady">${rain.join("")}</g><g id="rainHeavy">${heavy.join("")}</g><g id="rainShower">${shower.join("")}</g><g id="rainStorm">${storm.join("")}</g>`;
+}
+
+function rainKind(level) {
+  if (!level) return "none";
+  if (rainId === "shower" && level >= 2) return "shower";
+  if (level >= 4) return "storm";
+  if (level === 1) return "drizzle";
+  if (level === 3) return "heavy";
+  return "rain";
+}
+
+function rainWords(level) {
+  if (rainKind(level) === "shower") return { stat: "驟雨", phrase: "正在下驟雨" };
+  const n = Math.max(0, Math.min(level, STAT.length - 1));
+  return { stat: STAT[n], phrase: PHRASE[n] };
 }
 
 function sceneLook() {
   const base = Object.assign({}, LOOK[skyId]);
   base.clouds = base.clouds.slice();
-  const level = placeRain[focus] || 0;
-  if (level === 1) {
-    base.sun *= .45;
-    base.grey = Math.max(base.grey, .3);
-    base.clouds = base.clouds.map((v, i) => Math.max(v, i < 3 ? .9 : v));
-  } else if (level === 2) {
-    base.top = "#7f97aa"; base.bot = "#d5e1ea"; base.sun = .08; base.grey = .5; base.dim = .12;
-    base.clouds = [1, 1, 1, 1, .7];
-  } else if (level === 3) {
-    base.top = "#5e7386"; base.bot = "#b7c3ce"; base.sun = 0; base.grey = .7; base.dim = .22;
+  const kind = rainKind(placeRain[focus] || 0);
+  if (kind === "drizzle") {
+    base.sun = Math.max(base.sun * .8, base.sun > 0 ? .5 : 0);
+    base.grey = Math.min(base.grey + .08, .2);
+  } else if (kind === "rain") {
+    base.top = "#7f97aa"; base.bot = "#d5e1ea"; base.sun = 0; base.grey = .55; base.dim = .1;
+    base.clouds = [1, 1, 1, 1, .75];
+  } else if (kind === "heavy") {
+    base.top = "#4a6072"; base.bot = "#93a6b6"; base.sun = 0; base.grey = .82; base.dim = .3;
     base.clouds = [1, 1, 1, 1, 1];
-  } else if (level === 4) {
-    base.top = "#3e4c5c"; base.bot = "#8d9bab"; base.sun = 0; base.grey = .82; base.dim = .38;
+  } else if (kind === "storm") {
+    base.top = "#24303c"; base.bot = "#667584"; base.sun = 0; base.grey = .92; base.dim = .55;
     base.clouds = [1, 1, 1, 1, 1];
   }
   return base;
@@ -1014,29 +1070,31 @@ function applyScene() {
     g.style.opacity = look.clouds[i];
     g.querySelectorAll("ellipse").forEach(el => el.setAttribute("fill", cloudFill));
   });
-  const rainColor = level >= 3 ? "#e7f6ff" : "#2f7eb8";
-  document.querySelectorAll("#drops line").forEach(l => l.setAttribute("stroke", rainColor));
   $("#greyBand").setAttribute("opacity", look.grey);
   $("#dimmer").setAttribute("opacity", look.dim);
+  const kind = rainKind(level);
   $("#scene").dataset.rain = String(level);
-  $("#bolt").classList.toggle("on", level === 4);
+  $("#scene").dataset.kind = kind;
+  $("#bolt").classList.toggle("on", kind === "storm");
   $("#dryPeople").style.opacity = level > 0 ? 0 : 1;
   $("#wetPeople").style.opacity = level > 0 ? 1 : 0;
   document.querySelectorAll("#scene .win").forEach(w => {
     w.setAttribute("fill", look.sun > .45 && level < 2 ? "#ffe7a0" : "#d5dee8");
   });
   const place = PLACES.find(p => p.id === focus);
+  const words = rainWords(level);
   $("#badgeName").textContent = place.name;
-  $("#badgeStat").textContent = STAT[level];
+  $("#badgeStat").textContent = quizActive ? "" : words.stat;
   const sky = SKIES.find(s => s.id === skyId);
   const where = `這是${place.name}，這裏是${MARK[focus]}。`;
-  const seen = level >= 2
-    ? `${where}${PHRASE[level]}。`
-    : level === 1
-      ? `${where}${sky.name}，正在下微雨。`
-      : `${where}${sky.name}，${sky.line}`;
+  const seen = kind === "shower"
+    ? `${where}${sky.name}，${words.phrase}。`
+    : level >= 2
+      ? `${where}${words.phrase}。`
+      : level === 1
+        ? `${where}${sky.name}，正在下微雨。`
+        : `${where}${sky.name}，${sky.line}`;
   const line = quizActive ? quizLine() : seen + contrast(place);
-  if (quizActive) $("#badgeStat").textContent = "";
   $("#skySay").textContent = line;
   $("#scene").setAttribute("aria-label", line);
 }
@@ -1051,7 +1109,7 @@ function contrast(place) {
   if (!pick) {
     return mine === 0 ? "這幾個地區都沒有下雨。" : "這幾個地區都有雨。";
   }
-  return `${pick.name}${PHRASE[placeRain[pick.id] || 0]}。不同地區可以不同。`;
+  return `${pick.name}${rainWords(placeRain[pick.id] || 0).phrase}。不同地區可以不同。`;
 }
 
 function renderPlaces() {
@@ -1075,7 +1133,7 @@ function paintPlaces() {
     const level = placeRain[p.id] || 0;
     el.setAttribute("aria-pressed", p.id === focus ? "true" : "false");
     el.querySelector(".mini").innerHTML = mini(level, p.id);
-    el.querySelector(".pstat").textContent = quizActive ? "" : STAT[level];
+    el.querySelector(".pstat").textContent = quizActive ? "" : rainWords(level).stat;
   });
 }
 
