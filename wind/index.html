@@ -239,8 +239,8 @@
   </div>
   <form class="answer" id="answer">
     <input id="answerText" type="text" inputmode="text" autocomplete="off" enterkeyhint="done" placeholder="在這裡輸入" aria-label="用文字答風力">
-    <button type="submit" class="send">文字答</button>
-    <button type="button" class="mic" id="mic">語音答</button>
+    <button type="submit" class="send">確定</button>
+    <button type="button" class="mic" id="mic">語音</button>
   </form>
 </div>
 <script>
@@ -463,7 +463,7 @@ function stopMic() {
   }
   listening = false;
   micBtn.classList.remove("on");
-  micBtn.textContent = "語音答";
+  micBtn.textContent = "語音";
 }
 function setAnswerEnabled(on) {
   answerText.disabled = !on;
@@ -607,7 +607,7 @@ function startMic() {
   rec.onend = () => {
     listening = false;
     micBtn.classList.remove("on");
-    micBtn.textContent = "語音答";
+    micBtn.textContent = "語音";
     if (!sent && said) take(said);
   };
   try { rec.start(); }
