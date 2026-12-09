@@ -122,6 +122,42 @@
   #mic[aria-pressed="true"] { background: #fff1e8; border-color: var(--hot); }
   .judge { min-height: 1.4em; margin: 8px 0 0; font-weight: 800; }
   .judge.ok { color: var(--good); }
+  .mask {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding:
+      max(16px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    background: rgba(42, 33, 24, .45);
+  }
+  .mask[hidden] { display: none; }
+  .dialog {
+    width: min(420px, 100%);
+    background: #fffdf8;
+    border: 3px solid var(--ink);
+    border-radius: 22px;
+    padding: 22px 18px 16px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(42, 33, 24, .25);
+  }
+  .dialog p { margin: 0 0 16px; font-size: 22px; font-weight: 800; line-height: 1.45; }
+  .dialog button {
+    min-height: 52px;
+    min-width: 128px;
+    border: 3px solid #1b7f4e;
+    border-radius: 14px;
+    background: #1b7f4e;
+    color: white;
+    font-size: 18px;
+    font-weight: 800;
+    padding: 8px 22px;
+  }
   .judge.bad { color: var(--hot); }
   .play {
     display: grid;
@@ -522,7 +558,7 @@
       <p class="bubble" id="bubble">幫我選衫</p>
       <p class="say" id="say">請先選上衣和褲子，看看小朋友舒不舒服。然後說出這是哪一種氣溫。<small id="worn">還未選衫。</small></p>
       <form class="answer" id="answer">
-        <p class="ask" id="ask">說出或輸入這個情景的氣溫：寒冷、清涼、溫暖、炎熱。</p>
+        <p class="ask" id="ask">說出或輸入這個情景的氣溫。</p>
         <div class="answer-row" id="answerRow">
           <input id="word" type="text" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="氣溫詞語" placeholder="在這裡打字">
           <button type="submit">提交</button>
@@ -578,6 +614,12 @@
         </div>
       </div>
     </section>
+  </div>
+</div>
+<div class="mask" id="bookBox" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="bookMsg">
+    <p id="bookMsg">請你使用書本內的形容詞</p>
+    <button type="button" id="bookOk">知道了</button>
   </div>
 </div>
 <script>
@@ -789,7 +831,7 @@
     document.getElementById("again").hidden = !finished;
     document.getElementById("ask").textContent = finished
       ? "可以再玩一次，由寒冷再轉到炎熱。"
-      : "說出或輸入這個情景的氣溫：寒冷、清涼、溫暖、炎熱。";
+      : "說出或輸入這個情景的氣溫。";
     var list = wornList();
     document.getElementById("say").innerHTML = line + "<small>" + (list.length ? "穿着：" + list.join("、") + "。" : "還未選衫。") + "</small>";
   }
@@ -839,15 +881,27 @@
     if (mode === "assess") weather = ORDER[step];
     document.getElementById("word").value = "";
     setJudge("", "");
+    hideBookBox();
     layoutWeathers();
     render();
+  }
+
+  function showBookBox() {
+    var box = document.getElementById("bookBox");
+    box.hidden = false;
+    document.getElementById("bookOk").focus();
+  }
+
+  function hideBookBox() {
+    document.getElementById("bookBox").hidden = true;
   }
 
   function checkWord(raw) {
     if (mode !== "assess" || finished || locking) return;
     var hit = whichWord(raw);
     if (!hit) {
-      setJudge("要說出寒冷、清涼、溫暖或炎熱。", "bad");
+      setJudge("", "");
+      showBookBox();
       return;
     }
     if (hit.id !== weather) {
@@ -892,6 +946,13 @@
     e.preventDefault();
     checkWord(document.getElementById("word").value);
   });
+  document.getElementById("bookOk").addEventListener("click", hideBookBox);
+  document.getElementById("bookBox").addEventListener("click", function (e) {
+    if (e.target.id === "bookBox") hideBookBox();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !document.getElementById("bookBox").hidden) hideBookBox();
+  });
 
   var mic = document.getElementById("mic");
   var hearing = null;
@@ -912,7 +973,7 @@
     rec.maxAlternatives = 5;
     mic.setAttribute("aria-pressed", "true");
     mic.textContent = "正在聽…";
-    setJudge("請說：寒冷、清涼、溫暖或炎熱。", "");
+    setJudge("請說出這個情景的氣溫。", "");
     rec.onresult = function (ev) {
       var said = "";
       var alts = ev.results[0];
