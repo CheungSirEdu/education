@@ -1804,6 +1804,7 @@ function nextQuestion() {
 }
 
 function submitBoth() {
+  stopListen();
   const q = currentQuiz();
   const fields = [
     { input: $("#skyInput"), items: SKIES, want: q.sky },
@@ -1828,7 +1829,6 @@ function submitBoth() {
     showWordTip("再看一看圖畫。", wrong.id);
     return;
   }
-  stopListen();
   tipMode = "next";
   showWordTip("答對了。", "skyInput", "確定");
 }
@@ -1851,11 +1851,26 @@ function syncMics() {
     btn.textContent = on ? "聆聽中" : "語音";
   });
 }
+function commitHeard(session) {
+  if (session.wrote) return;
+  const text = (session.finalText || session.interim).trim();
+  if (!text) return;
+  if (session.input.value !== session.before) return;
+  session.wrote = true;
+  session.input.value = text;
+  const hit = matchTerm(text, session.items);
+  if (hit) session.input.value = hit.name;
+  else if (!session.settled) showWordTip("請你用書內提供的應用詞。", session.input.id);
+}
 function stopListen() {
   if (!listen) return;
-  const rec = listen.rec;
+  const session = listen;
   listen = null;
+  session.settled = true;
+  clearTimeout(session.timer);
+  const rec = session.rec;
   try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.stop(); } catch (err) {}
+  commitHeard(session);
   syncMics();
 }
 function pickHeard(result, items) {
@@ -1887,23 +1902,26 @@ function startListen(kind) {
   rec.interimResults = true;
   rec.continuous = false;
   if ("maxAlternatives" in rec) rec.maxAlternatives = 5;
-  let finalText = "";
-  let interim = "";
-  let settled = false;
-  listen = { kind, rec };
+  const session = {
+    kind, rec, input, items,
+    before: input.value,
+    finalText: "",
+    interim: "",
+    settled: false,
+    wrote: false,
+    timer: 0
+  };
+  listen = session;
   syncMics();
-  const finish = (text) => {
-    if (settled) return;
-    settled = true;
-    if (listen && listen.rec === rec) listen = null;
+  const finish = () => {
+    if (session.settled) return;
+    if (listen === session) listen = null;
+    commitHeard(session);
+    session.settled = true;
     syncMics();
-    if (!text) return;
-    input.value = text.trim();
-    const hit = matchTerm(input.value, items);
-    if (hit) input.value = hit.name;
-    else showWordTip("請你用書內提供的應用詞。", input.id);
   };
   rec.onresult = (event) => {
+    if (session.settled) return;
     let heardFinal = "";
     let heardMid = "";
     for (let i = 0; i < event.results.length; i++) {
@@ -1911,16 +1929,17 @@ function startListen(kind) {
       if (event.results[i].isFinal) heardFinal += piece;
       else heardMid += piece;
     }
-    if (heardFinal) finalText = heardFinal;
-    if (heardMid) interim = heardMid;
+    if (heardFinal) session.finalText = heardFinal;
+    if (heardMid) session.interim = heardMid;
   };
   rec.onerror = (event) => {
     const code = event.error;
     if (code === "aborted" || code === "no-speech") return;
-    settled = true;
-    finalText = "";
-    interim = "";
-    if (listen && listen.rec === rec) listen = null;
+    session.finalText = "";
+    session.interim = "";
+    session.settled = true;
+    clearTimeout(session.timer);
+    if (listen === session) listen = null;
     syncMics();
     if (code === "not-allowed" || code === "service-not-allowed") {
       showWordTip("尚未允許使用麥克風，請用文字輸入。", input.id);
@@ -1933,10 +1952,13 @@ function startListen(kind) {
     }
   };
   rec.onend = () => {
-    setTimeout(() => finish((finalText || interim).trim()), 400);
+    if (session.settled) return;
+    clearTimeout(session.timer);
+    session.timer = setTimeout(finish, 400);
   };
   try { rec.start(); } catch (err) {
-    listen = null;
+    session.settled = true;
+    if (listen === session) listen = null;
     syncMics();
     showWordTip("這部裝置未能使用語音，請用文字輸入。", input.id);
   }
