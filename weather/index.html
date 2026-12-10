@@ -158,6 +158,37 @@
     font-weight: 800;
     padding: 8px 22px;
   }
+  #handBtn { background: #fff4d6; }
+  .write-pad {
+    width: min(560px, 100%);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+  .write-pad h2 { margin: 0 0 6px; font-size: 22px; }
+  .write-pad .ask { text-align: center; }
+  .grids { display: flex; gap: 12px; justify-content: center; }
+  .cell { flex: 1 1 0; min-width: 0; max-width: 240px; }
+  .cell span { display: block; text-align: center; font-weight: 800; margin-bottom: 6px; }
+  .cell canvas {
+    width: 100%;
+    aspect-ratio: 1;
+    background: #fff;
+    border: 3px solid var(--ink);
+    border-radius: 16px;
+    touch-action: none;
+    display: block;
+  }
+  .pad-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+  .pad-actions button {
+    min-height: 52px;
+    border: 3px solid var(--ink);
+    border-radius: 14px;
+    background: white;
+    color: var(--ink);
+    font-weight: 800;
+    padding: 8px 16px;
+  }
+  #writeDone { background: #1b7f4e; color: white; border-color: #1b7f4e; }
   .judge.bad { color: var(--hot); }
   .play {
     display: grid;
@@ -558,11 +589,12 @@
       <p class="bubble" id="bubble">幫我選衫</p>
       <p class="say" id="say">請幫小朋友選上衣和褲子，再看看這天氣舒不舒服。<small id="worn">還未選衫。</small></p>
       <form class="answer" id="answer" hidden>
-        <p class="ask" id="ask">說出或輸入這個情景的氣溫。</p>
+        <p class="ask" id="ask">說出、輸入或手寫這個情景的氣溫。</p>
         <div class="answer-row" id="answerRow">
           <input id="word" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="氣溫詞語" placeholder="在這裡打字">
           <button type="submit">提交</button>
           <button type="button" id="mic" aria-pressed="false">用語音說</button>
+          <button type="button" id="handBtn">手寫</button>
         </div>
         <button type="button" id="again" hidden>再玩一次</button>
         <p class="judge" id="judge" role="status"></p>
@@ -614,6 +646,21 @@
         </div>
       </div>
     </section>
+  </div>
+</div>
+<div class="mask" id="writeBox" hidden>
+  <div class="dialog write-pad" role="dialog" aria-modal="true" aria-labelledby="writeTitle">
+    <h2 id="writeTitle">手寫答案</h2>
+    <p class="ask">在田字格寫兩個字。</p>
+    <div class="grids">
+      <label class="cell"><span>第一個字</span><canvas id="pad0" width="300" height="300"></canvas></label>
+      <label class="cell"><span>第二個字</span><canvas id="pad1" width="300" height="300"></canvas></label>
+    </div>
+    <div class="pad-actions">
+      <button type="button" id="writeClear">清除</button>
+      <button type="button" id="writeDone">完成</button>
+      <button type="button" id="writeClose">返回</button>
+    </div>
   </div>
 </div>
 <div class="mask" id="bookBox" hidden>
@@ -769,7 +816,7 @@
     document.getElementById("modeAssess").setAttribute("aria-pressed", mode === "assess" ? "true" : "false");
     document.getElementById("modeHint").textContent = mode === "learn"
       ? "學習模式：自己選擇天氣，再幫小朋友選衫。"
-      : "評估模式：情景隨機出現。看溫度計，說出或輸入詞語。";
+      : "評估模式：情景隨機出現。看溫度計，說出、輸入或手寫詞語。";
     layoutWeathers();
     document.querySelectorAll("#weathers .weather").forEach(function (b, i) {
       var id = b.getAttribute("data-weather");
@@ -834,7 +881,7 @@
     document.getElementById("again").hidden = !finished;
     document.getElementById("ask").textContent = finished
       ? "可以再玩一次。"
-      : "說出或輸入這個情景的氣溫。";
+      : "說出、輸入或手寫這個情景的氣溫。";
     var list = wornList();
     var tail = "";
     if (list.length) tail = "<small>穿着：" + list.join("、") + "。</small>";
@@ -911,6 +958,7 @@
     document.getElementById("word").value = "";
     setJudge("", "");
     hideBookBox();
+    hideWriteBox();
     layoutWeathers();
     render();
   }
@@ -980,7 +1028,9 @@
     if (e.target.id === "bookBox") hideBookBox();
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !document.getElementById("bookBox").hidden) hideBookBox();
+    if (e.key !== "Escape") return;
+    if (!document.getElementById("writeBox").hidden) hideWriteBox();
+    else if (!document.getElementById("bookBox").hidden) hideBookBox();
   });
 
   var mic = document.getElementById("mic");
@@ -1136,6 +1186,228 @@
     SLOTS.top = SLOTS.bottom = SLOTS.coat = SLOTS.hat = SLOTS.shoes = null;
     SLOTS.scarf = false;
     render();
+  });
+
+  var WRITE_CHARS = ["寒", "冷", "清", "涼", "溫", "暖", "炎", "熱"];
+  var writeTemplates = null;
+
+  function hideWriteBox() {
+    document.getElementById("writeBox").hidden = true;
+  }
+
+  function paintGrid(canvas) {
+    var ctx = canvas.getContext("2d");
+    var w = canvas.width;
+    var h = canvas.height;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#efdfcf";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 12);
+    ctx.lineTo(w / 2, h - 12);
+    ctx.moveTo(12, h / 2);
+    ctx.lineTo(w - 12, h / 2);
+    ctx.stroke();
+  }
+
+  function bindPad(canvas) {
+    var ctx = canvas.getContext("2d");
+    var drawing = false;
+    var last = null;
+    function point(e) {
+      var r = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - r.left) * canvas.width / r.width,
+        y: (e.clientY - r.top) * canvas.height / r.height
+      };
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      drawing = true;
+      last = point(e);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      ctx.strokeStyle = "#1a1a1a";
+      ctx.fillStyle = "#1a1a1a";
+      ctx.lineWidth = 16;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.arc(last.x, last.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      e.preventDefault();
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!drawing) return;
+      var p = point(e);
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      last = p;
+      e.preventDefault();
+    });
+    function stop() { drawing = false; }
+    canvas.addEventListener("pointerup", stop);
+    canvas.addEventListener("pointercancel", stop);
+  }
+
+  function darkMask(canvas) {
+    var w = canvas.width;
+    var h = canvas.height;
+    var data = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+    var minX = w;
+    var minY = h;
+    var maxX = -1;
+    var maxY = -1;
+    var n = 0;
+    var y, x, i, r, g, b;
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        i = (y * w + x) * 4;
+        r = data[i];
+        g = data[i + 1];
+        b = data[i + 2];
+        if (r < 70 && g < 70 && b < 70) {
+          n++;
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    return { n: n, minX: minX, minY: minY, maxX: maxX, maxY: maxY, data: data, w: w, h: h };
+  }
+
+  function gridFromCanvas(canvas) {
+    var size = 40;
+    var found = darkMask(canvas);
+    var mask = new Float32Array(size * size);
+    if (!found.n) return mask;
+    var bw = found.maxX - found.minX + 1;
+    var bh = found.maxY - found.minY + 1;
+    var side = Math.max(bw, bh);
+    var ox = found.minX - Math.floor((side - bw) / 2);
+    var oy = found.minY - Math.floor((side - bh) / 2);
+    var y, x, sy, sx, si, r, g, b;
+    for (y = 0; y < size; y++) {
+      for (x = 0; x < size; x++) {
+        sx = ox + Math.floor((x + 0.5) * side / size);
+        sy = oy + Math.floor((y + 0.5) * side / size);
+        if (sx < 0 || sy < 0 || sx >= found.w || sy >= found.h) continue;
+        si = (sy * found.w + sx) * 4;
+        r = found.data[si];
+        g = found.data[si + 1];
+        b = found.data[si + 2];
+        if (r < 70 && g < 70 && b < 70) mask[y * size + x] = 1;
+      }
+    }
+    var soft = new Float32Array(size * size);
+    for (y = 0; y < size; y++) {
+      for (x = 0; x < size; x++) {
+        var s = 0;
+        var dy, dx, yy, xx;
+        for (dy = -2; dy <= 2; dy++) {
+          for (dx = -2; dx <= 2; dx++) {
+            yy = y + dy;
+            xx = x + dx;
+            if (yy < 0 || xx < 0 || yy >= size || xx >= size) continue;
+            s += mask[yy * size + xx];
+          }
+        }
+        soft[y * size + x] = s;
+      }
+    }
+    return soft;
+  }
+
+  function ensureTemplates() {
+    if (writeTemplates) return;
+    writeTemplates = [];
+    var fonts = [
+      "400 180px KaiTi, STKaiti, BiauKai, Kaiti TC, 標楷體, serif",
+      "700 180px PingFang HK, Heiti TC, Noto Sans TC, sans-serif"
+    ];
+    var holder = document.createElement("canvas");
+    holder.width = 300;
+    holder.height = 300;
+    var ctx = holder.getContext("2d");
+    WRITE_CHARS.forEach(function (ch) {
+      fonts.forEach(function (font) {
+        ctx.clearRect(0, 0, 300, 300);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, 300, 300);
+        ctx.fillStyle = "#111";
+        ctx.font = font;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(ch, 150, 158);
+        writeTemplates.push({ ch: ch, grid: gridFromCanvas(holder) });
+      });
+    });
+  }
+
+  function cosine(a, b) {
+    var dot = 0;
+    var na = 0;
+    var nb = 0;
+    var i;
+    for (i = 0; i < a.length; i++) {
+      dot += a[i] * b[i];
+      na += a[i] * a[i];
+      nb += b[i] * b[i];
+    }
+    if (!na || !nb) return 0;
+    return dot / Math.sqrt(na * nb);
+  }
+
+  function readChar(canvas) {
+    var ink = darkMask(canvas);
+    if (ink.n < 80) return "";
+    ensureTemplates();
+    var grid = gridFromCanvas(canvas);
+    var best = "";
+    var score = 0;
+    writeTemplates.forEach(function (t) {
+      var s = cosine(grid, t.grid);
+      if (s > score) {
+        score = s;
+        best = t.ch;
+      }
+    });
+    if (score < 0.72) return "";
+    return best;
+  }
+
+  function openWrite() {
+    paintGrid(document.getElementById("pad0"));
+    paintGrid(document.getElementById("pad1"));
+    document.getElementById("writeBox").hidden = false;
+  }
+
+  bindPad(document.getElementById("pad0"));
+  bindPad(document.getElementById("pad1"));
+  document.getElementById("handBtn").addEventListener("click", openWrite);
+  document.getElementById("writeClear").addEventListener("click", function () {
+    paintGrid(document.getElementById("pad0"));
+    paintGrid(document.getElementById("pad1"));
+  });
+  document.getElementById("writeClose").addEventListener("click", hideWriteBox);
+  document.getElementById("writeBox").addEventListener("click", function (e) {
+    if (e.target.id === "writeBox") hideWriteBox();
+  });
+  document.getElementById("writeDone").addEventListener("click", function () {
+    var a = readChar(document.getElementById("pad0"));
+    var b = readChar(document.getElementById("pad1"));
+    if (!a || !b) {
+      setJudge("認不到，請把兩個字寫大一點、寫清楚，然後再按完成。", "bad");
+      return;
+    }
+    hideWriteBox();
+    document.getElementById("word").value = a + b;
+    checkWord(a + b);
   });
 
   render();
