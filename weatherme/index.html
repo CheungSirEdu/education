@@ -73,7 +73,78 @@
   }
   .ask input:focus-visible { outline: 3px solid #0f3d66; outline-offset: 2px; }
   .ask-label { font-size: 16px; font-weight: 700; margin: 2px 0 0; }
-  .ask-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 6px; }
+  .ask-row { display: flex; flex-direction: column; gap: 6px; }
+  .ask-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ask-tools button { width: 100%; }
+  .hand-back {
+    position: fixed;
+    inset: 0;
+    z-index: 85;
+    background: rgba(28, 49, 68, .45);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .hand-card {
+    width: min(560px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    background: #fff;
+    border-radius: 18px 18px 0 0;
+    padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+  }
+  .hand-top { display: flex; align-items: center; gap: 8px; }
+  .hand-top h3 { margin: 0; flex: 1; font-size: 20px; }
+  .hand-x, .hand-actions button, .hand-cands button {
+    min-height: 48px;
+    border-radius: 14px;
+    border: 2px solid var(--line);
+    background: #fff;
+    font-weight: 700;
+  }
+  .hand-x { min-width: 72px; }
+  .hand-draft {
+    min-height: 52px;
+    margin: 8px 0;
+    border: 2px dashed var(--line);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    padding: 6px 12px;
+    font-size: 32px;
+    letter-spacing: 4px;
+  }
+  .hand-draft.empty { font-size: 16px; letter-spacing: 0; color: #7f93a3; }
+  .hand-box { width: min(100%, 48vh, 420px); margin: 0 auto; }
+  #handCanvas {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    touch-action: none;
+    border-radius: 16px;
+    border: 2px solid var(--line);
+    background: #fff;
+    display: block;
+  }
+  .hand-hint { margin: 8px 0 4px; font-size: 16px; }
+  .hand-cands { display: flex; flex-wrap: wrap; gap: 8px; min-height: 56px; }
+  .hand-cands button { min-width: 56px; font-size: 30px; padding: 4px 8px; }
+  .hand-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .hand-done {
+    width: 100%;
+    margin-top: 8px;
+    min-height: 52px;
+    border-radius: 14px;
+    border: 2px solid var(--sea);
+    background: var(--sea);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  @media (min-width: 700px) {
+    .hand-back { align-items: center; padding: 16px; }
+    .hand-card { border-radius: 18px; }
+  }
   .ask-row button, .ask-go {
     min-height: 48px;
     border-radius: 14px;
@@ -436,12 +507,18 @@
         <label class="ask-label" for="skyInput">天色和雲量</label>
         <div class="ask-row">
           <input id="skyInput" type="text" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="輸入天色和雲量" placeholder="輸入詞語">
-          <button type="button" id="skyMic" aria-pressed="false">語音</button>
+          <div class="ask-tools">
+            <button type="button" class="hand-btn" data-hand="sky">手寫</button>
+            <button type="button" id="skyMic" aria-pressed="false">語音</button>
+          </div>
         </div>
         <label class="ask-label" for="rainInput">降雨</label>
         <div class="ask-row">
           <input id="rainInput" type="text" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="輸入降雨" placeholder="輸入詞語">
-          <button type="button" id="rainMic" aria-pressed="false">語音</button>
+          <div class="ask-tools">
+            <button type="button" class="hand-btn" data-hand="rain">手寫</button>
+            <button type="button" id="rainMic" aria-pressed="false">語音</button>
+          </div>
         </div>
         <button type="button" class="ask-go ask-hand" id="handBtn">手寫</button>
         <button type="button" class="ask-go" id="askGo">確定</button>
@@ -721,6 +798,24 @@
       <button type="button" id="writeDone">完成</button>
       <button type="button" id="writeClose">返回</button>
     </div>
+  </div>
+</div>
+<div class="hand-back" id="handBack" hidden role="dialog" aria-modal="true" aria-labelledby="handTitle">
+  <div class="hand-card">
+    <div class="hand-top">
+      <h3 id="handTitle">手寫</h3>
+      <button type="button" class="hand-x" id="handClose">關閉</button>
+    </div>
+    <div class="hand-draft empty" id="handDraft">寫好的字會顯示在這裏</div>
+    <div class="hand-box"><canvas id="handCanvas" width="300" height="300" tabindex="0" aria-label="手寫格"></canvas></div>
+    <p class="hand-hint" id="handHint">在格內寫一個字，再點選正確的字。</p>
+    <div class="hand-cands" id="handCands"></div>
+    <div class="hand-actions">
+      <button type="button" id="handUndo">刪一筆</button>
+      <button type="button" id="handClear">重寫</button>
+      <button type="button" id="handBackspace">刪字</button>
+    </div>
+    <button type="button" class="hand-done" id="handDone">完成</button>
   </div>
 </div>
 <div class="tip-back" id="wordTip" hidden role="alertdialog" aria-modal="true" aria-labelledby="wordTipText">
@@ -1285,7 +1380,10 @@ function showPage(next) {
   $("#pageDry").hidden = next !== "dry";
   $("#navSky").setAttribute("aria-pressed", next === "sky" ? "true" : "false");
   $("#navDry").setAttribute("aria-pressed", next === "dry" ? "true" : "false");
-  if (next !== "sky") stopListen();
+  if (next !== "sky") {
+    stopListen();
+    closeHand(false);
+  }
   if (next === "sky") armMove();
   else stopMove();
 }
@@ -2052,6 +2150,7 @@ function setAssess(on) {
   $("#rainChoices").hidden = on;
   $("#skyAsk").hidden = !on;
   stopListen();
+  closeHand(false);
   dismissTip();
   $("#writeBox").hidden = true;
   if (on) {
@@ -2325,9 +2424,399 @@ bindWritePad();
 $("#askGo").addEventListener("click", submitBoth);
 $("#askReveal").addEventListener("click", revealAnswer);
 $("#wordTipOk").addEventListener("click", hideWordTip);
+document.querySelectorAll(".hand-btn").forEach(btn => {
+  btn.addEventListener("click", () => openHand(btn.dataset.hand));
+});
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#handBack").hidden) {
+    closeHand(false);
+    return;
+  }
   if (e.key === "Escape" && !$("#wordTip").hidden) hideWordTip();
 });
+
+let handKind = "";
+let handDraft = "";
+let handStrokes = [];
+let handCurrent = null;
+let handDrawing = false;
+let handTimer = 0;
+let handToken = 0;
+
+function ri(x, y, w, h) {
+  return [
+    [[x, y], [x, y + h]],
+    [[x, y], [x + w, y], [x + w, y + h]],
+    [[x, y + h * .5], [x + w, y + h * .5]],
+    [[x, y + h], [x + w, y + h]]
+  ];
+}
+function yue(x, y, w, h) {
+  return [
+    [[x + w * .5, y], [x, y + h * .4], [x, y + h]],
+    [[x + w * .5, y], [x + w, y], [x + w, y + h * .82], [x + w * .65, y + h]],
+    [[x + w * .05, y + h * .4], [x + w * .85, y + h * .4]],
+    [[x + w * .05, y + h * .65], [x + w * .85, y + h * .65]]
+  ];
+}
+function yu(x, y, w, h) {
+  const dots = [[.3, .5], [.62, .5], [.3, .75], [.62, .75]].map(([px, py]) => [
+    [x + w * px, y + h * py],
+    [x + w * (px + .1), y + h * (py + .12)]
+  ]);
+  return [
+    [[x, y], [x + w, y]],
+    [[x, y], [x, y + h]],
+    [[x, y + h * .2], [x + w, y + h * .2], [x + w, y + h], [x + w * .72, y + h * .78]],
+    [[x + w * .5, y + h * .2], [x + w * .5, y + h]],
+    ...dots
+  ];
+}
+function yun(x, y, w, h) {
+  return [
+    [[x + w * .25, y], [x + w * .75, y]],
+    [[x, y + h * .3], [x + w, y + h * .3]],
+    [[x + w * .8, y + h * .3], [x + w * .12, y + h * .62], [x + w * .88, y + h * .62]],
+    [[x + w * .55, y + h * .62], [x + w * .32, y + h]]
+  ];
+}
+function tian(x, y, w, h) {
+  return [
+    [[x, y], [x, y + h]],
+    [[x, y], [x + w, y], [x + w, y + h]],
+    [[x, y + h * .5], [x + w, y + h * .5]],
+    [[x + w * .5, y], [x + w * .5, y + h]],
+    [[x, y + h], [x + w, y + h]]
+  ];
+}
+function fu(x, y, w, h) {
+  return [
+    [[x + w * .2, y + h * .08], [x + w * .2, y + h * .5]],
+    [[x + w * .2, y + h * .16], [x + w * .72, y + h * .16], [x + w * .72, y + h * .46], [x + w * .28, y + h * .46], [x + w * .28, y + h]],
+    [[x + w * .88, y], [x + w * .88, y + h]]
+  ];
+}
+function handShapes() {
+  const xi = (x, y, w, h) => [
+    [[x + w * .72, y], [x + w * .12, y + h * .48]],
+    [[x + w * .32, y + h * .22], [x + w * .92, y + h * .22], [x + w * .18, y + h * .72]],
+    [[x + w * .58, y + h * .52], [x + w * .38, y + h]]
+  ];
+  return {
+    "天": [[[28, 22], [74, 22]], [[12, 46], [88, 46]], [[50, 46], [16, 92]], [[50, 46], [86, 92]]],
+    "大": [[[16, 40], [84, 40]], [[50, 40], [14, 92]], [[50, 40], [88, 92]]],
+    "少": [[[50, 8], [44, 34]], [[42, 32], [14, 60]], [[58, 34], [76, 50]], [[46, 44], [12, 92]]],
+    "多": [...xi(24, 4, 52, 42), ...xi(14, 50, 70, 46)],
+    "明": [...ri(8, 16, 36, 68), ...yue(52, 16, 38, 68)],
+    "朗": [[[18, 10], [28, 22]], [[14, 18], [40, 18], [40, 48]], [[14, 34], [36, 34]], [[18, 48], [18, 90]], [[18, 70], [8, 88]], [[28, 62], [42, 92]], ...yue(52, 16, 38, 68)],
+    "色": [[[58, 8], [22, 42]], [[38, 20], [80, 20], [80, 46]], [[24, 48], [72, 48]], [[28, 48], [18, 90]], [[40, 58], [74, 58], [74, 92]], [[56, 58], [46, 94], [82, 88]]],
+    "光": [[[48, 6], [48, 22]], [[20, 28], [80, 28]], [[14, 46], [86, 46]], [[50, 46], [16, 78]], [[50, 46], [50, 84]], [[50, 68], [86, 78], [74, 94]]],
+    "充": [[[48, 4], [48, 16]], [[22, 22], [78, 22]], [[52, 22], [20, 48]], [[34, 42], [80, 42], [80, 64], [36, 64]], [[48, 48], [16, 90]], [[56, 54], [74, 90], [90, 78]]],
+    "沛": [[[16, 12], [22, 26]], [[14, 36], [20, 50]], [[12, 58], [28, 72]], [[40, 16], [84, 16]], [[58, 16], [58, 90]], [[46, 40], [86, 40], [86, 78], [58, 92]], [[46, 58], [78, 58]]],
+    "雲": [...yu(16, 4, 68, 44), ...yun(14, 54, 72, 40)],
+    "雨": yu(16, 8, 68, 82),
+    "雷": [...yu(16, 4, 68, 42), ...tian(22, 52, 56, 42)],
+    "陰": [...fu(2, 8, 28, 84), [[62, 6], [40, 28]], [[62, 6], [86, 28]], [[38, 32], [90, 32]], [[70, 32], [58, 46]], ...yun(36, 50, 56, 42)],
+    "陽": [...fu(2, 8, 26, 84), ...ri(36, 6, 30, 32), [[36, 44], [82, 44]], [[70, 50], [42, 74]], [[48, 54], [84, 54], [84, 86], [62, 98]], [[60, 54], [36, 96]]],
+    "密": [[[50, 4], [50, 14]], [[50, 8], [22, 26]], [[16, 30], [84, 30]], [[48, 34], [48, 70]], [[48, 40], [22, 62]], [[48, 40], [78, 56], [78, 76], [40, 76]], [[34, 48], [26, 64]], [[64, 50], [74, 66]], [[28, 76], [14, 94]], [[56, 76], [80, 96]]],
+    "沒": [[[16, 14], [24, 28]], [[14, 38], [22, 52]], [[12, 60], [30, 74]], [[46, 16], [82, 16], [82, 40], [40, 68]], [[58, 28], [28, 90]], [[64, 46], [90, 88]], [[72, 54], [94, 94]]],
+    "有": [[[20, 14], [74, 14]], [[50, 14], [16, 46]], [[34, 30], [34, 92]], [[34, 46], [80, 46], [80, 92]], [[34, 66], [72, 66]], [[34, 84], [72, 84]]],
+    "微": [[[24, 6], [8, 28]], [[16, 16], [16, 78]], [[16, 36], [4, 58]], [[34, 18], [34, 40]], [[28, 28], [52, 28]], [[40, 18], [48, 42]], [[30, 48], [62, 48], [62, 78]], [[36, 62], [56, 62]], [[70, 8], [88, 28]], [[78, 16], [58, 48], [90, 48]], [[74, 32], [62, 92]], [[82, 40], [96, 90]]],
+    "驟": [[[8, 10], [8, 48]], [[8, 10], [28, 10], [28, 36]], [[8, 22], [24, 22]], [[8, 34], [24, 34]], [[14, 36], [4, 52]], [[22, 36], [30, 52]], [[6, 56], [30, 56]], [[10, 56], [6, 78]], [[16, 56], [14, 80]], [[22, 56], [26, 78]], [[4, 84], [30, 84]], [[40, 8], [88, 8]], [[48, 8], [36, 36]], [[62, 8], [78, 36]], [[42, 28], [86, 28]], [[40, 42], [70, 42], [70, 70]], [[48, 42], [42, 92]], [[62, 50], [88, 92]], [[78, 48], [92, 70]]],
+    "暴": [...ri(26, 4, 48, 30), [[18, 40], [82, 40]], [[30, 36], [20, 58]], [[50, 36], [50, 62]], [[70, 36], [82, 58]], [[16, 66], [84, 66]], [[50, 70], [50, 96]], [[50, 74], [22, 92]], [[50, 74], [80, 92]], [[32, 78], [20, 90]], [[70, 78], [84, 90]]]
+  };
+}
+function resampleStroke(pts, n) {
+  if (!pts.length) return [];
+  if (pts.length === 1) return Array.from({ length: n }, () => pts[0].slice());
+  const lens = [0];
+  for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = lens[lens.length - 1] || 1;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const target = total * i / (n - 1);
+    let j = 1;
+    while (j < lens.length - 1 && lens[j] < target) j++;
+    const span = lens[j] - lens[j - 1] || 1;
+    const t = (target - lens[j - 1]) / span;
+    out.push([
+      pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * t,
+      pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * t
+    ]);
+  }
+  return out;
+}
+function prepStrokes(strokes) {
+  const usable = strokes.filter(s => s && s.length);
+  if (!usable.length) return [];
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  usable.forEach(s => s.forEach(([x, y]) => {
+    minX = Math.min(minX, x); minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+  }));
+  const size = Math.max(maxX - minX, maxY - minY, 1);
+  const ox = (size - (maxX - minX)) / 2;
+  const oy = (size - (maxY - minY)) / 2;
+  return usable.map(s => resampleStroke(s.map(([x, y]) => [(x - minX + ox) / size, (y - minY + oy) / size]), 12));
+}
+function strokeCost(a, b) {
+  let forward = 0;
+  let reverse = 0;
+  for (let i = 0; i < a.length; i++) {
+    const j = a.length - 1 - i;
+    forward += Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]);
+    reverse += Math.hypot(a[i][0] - b[j][0], a[i][1] - b[j][1]);
+  }
+  return Math.min(forward, reverse) / a.length;
+}
+function handScore(user, tmpl) {
+  const u = prepStrokes(user);
+  const t = prepStrokes(tmpl);
+  const du = u.length;
+  const dt = t.length;
+  if (!du || !dt) return 99;
+  const skip = .32;
+  const dp = Array.from({ length: du + 1 }, () => Array(dt + 1).fill(99));
+  dp[0][0] = 0;
+  for (let i = 0; i <= du; i++) {
+    for (let j = 0; j <= dt; j++) {
+      const base = dp[i][j];
+      if (base >= 90) continue;
+      if (i < du && j < dt) dp[i + 1][j + 1] = Math.min(dp[i + 1][j + 1], base + strokeCost(u[i], t[j]));
+      if (i < du) dp[i + 1][j] = Math.min(dp[i + 1][j], base + skip);
+      if (j < dt) dp[i][j + 1] = Math.min(dp[i][j + 1], base + skip);
+    }
+  }
+  return dp[du][dt] / Math.max(du, dt);
+}
+function localHand(strokes) {
+  const book = handShapes();
+  return Object.keys(book)
+    .map(ch => ({ ch, score: handScore(strokes, book[ch]) }))
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 6)
+    .map(item => item.ch);
+}
+function paintDraft() {
+  const box = $("#handDraft");
+  box.textContent = handDraft || "寫好的字會顯示在這裏";
+  box.classList.toggle("empty", !handDraft);
+}
+function showCands(chars) {
+  const box = $("#handCands");
+  box.innerHTML = "";
+  chars.forEach(ch => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = ch;
+    btn.addEventListener("click", () => {
+      if (handDraft.length >= 12) return;
+      handDraft += ch;
+      handStrokes = [];
+      handToken++;
+      paintDraft();
+      showCands([]);
+      $("#handHint").textContent = "在格內寫一個字，再點選正確的字。";
+      drawHand();
+    });
+    box.appendChild(btn);
+  });
+}
+function drawHand() {
+  const canvas = $("#handCanvas");
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  const dpr = w / Math.max(canvas.clientWidth, 1);
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.strokeStyle = "#d5e6f0";
+  ctx.lineWidth = 2 * dpr;
+  ctx.strokeRect(10 * dpr, 10 * dpr, w - 20 * dpr, h - 20 * dpr);
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 14 * dpr); ctx.lineTo(w / 2, h - 14 * dpr);
+  ctx.moveTo(14 * dpr, h / 2); ctx.lineTo(w - 14 * dpr, h / 2);
+  ctx.stroke();
+  ctx.setLineDash([6 * dpr, 6 * dpr]);
+  ctx.beginPath();
+  ctx.moveTo(16 * dpr, 16 * dpr); ctx.lineTo(w - 16 * dpr, h - 16 * dpr);
+  ctx.moveTo(w - 16 * dpr, 16 * dpr); ctx.lineTo(16 * dpr, h - 16 * dpr);
+  ctx.stroke();
+  ctx.restore();
+  ctx.lineWidth = 8 * dpr;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#1d4e89";
+  const ink = handCurrent ? handStrokes.concat([handCurrent]) : handStrokes;
+  ink.forEach(stroke => {
+    if (!stroke.length) return;
+    ctx.beginPath();
+    ctx.moveTo(stroke[0][0] * dpr, stroke[0][1] * dpr);
+    if (stroke.length === 1) ctx.lineTo(stroke[0][0] * dpr + .5, stroke[0][1] * dpr + .5);
+    else stroke.slice(1).forEach(p => ctx.lineTo(p[0] * dpr, p[1] * dpr));
+    ctx.stroke();
+  });
+}
+function resizeHand() {
+  const canvas = $("#handCanvas");
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(rect.width * dpr));
+  const h = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  drawHand();
+}
+function pointOf(event) {
+  const rect = $("#handCanvas").getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+}
+async function recognizeHand() {
+  const strokes = handStrokes.map(s => s.map(p => p.slice()));
+  if (!strokes.length) {
+    showCands([]);
+    return;
+  }
+  const token = ++handToken;
+  $("#handHint").textContent = "辨識中……";
+  let chars = [];
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    const width = Math.max(1, Math.round($("#handCanvas").clientWidth));
+    const height = Math.max(1, Math.round($("#handCanvas").clientHeight));
+    const ink = strokes.map(stroke => {
+      const xs = [];
+      const ys = [];
+      const ts = [];
+      stroke.forEach((p, i) => {
+        xs.push(Math.round(p[0]));
+        ys.push(Math.round(p[1]));
+        ts.push(i * 20);
+      });
+      if (xs.length === 1) {
+        xs.push(xs[0] + 1);
+        ys.push(ys[0] + 1);
+        ts.push(20);
+      }
+      return [xs, ys, ts];
+    });
+    const res = await fetch("https://inputtools.google.com/request?itc=zh-hant-t-i0-handwrit&app=translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        options: "enable_pre_space",
+        requests: [{ writing_guide: { writing_area_width: width, writing_area_height: height }, ink, language: "zh_TW" }]
+      }),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    const data = await res.json();
+    const list = data && data[1] && data[1][0] && data[1][0][1] || [];
+    const trad = { "阳": "陽", "阴": "陰", "云": "雲" };
+    chars = list.map(ch => trad[ch] || ch).filter(ch => /^[\u3400-\u9fff]$/.test(ch));
+    chars = chars.filter((ch, i) => chars.indexOf(ch) === i).slice(0, 8);
+  } catch (err) {
+    chars = [];
+  }
+  if (token !== handToken || $("#handBack").hidden) return;
+  localHand(strokes).forEach(ch => { if (chars.indexOf(ch) < 0) chars.push(ch); });
+  chars = chars.slice(0, 8);
+  $("#handHint").textContent = chars.length ? "點選正確的字。" : "未能辨識，請再寫一次，或用文字輸入。";
+  showCands(chars);
+}
+function openHand(kind) {
+  stopListen();
+  handKind = kind;
+  const input = $(kind === "sky" ? "#skyInput" : "#rainInput");
+  handDraft = input.value || "";
+  handStrokes = [];
+  handCurrent = null;
+  handDrawing = false;
+  handToken++;
+  $("#handTitle").textContent = kind === "sky" ? "手寫：天色和雲量" : "手寫：降雨";
+  $("#handHint").textContent = "在格內寫一個字，再點選正確的字。";
+  paintDraft();
+  showCands([]);
+  $("#handBack").hidden = false;
+  requestAnimationFrame(resizeHand);
+  $("#handCanvas").focus();
+}
+function closeHand(save) {
+  clearTimeout(handTimer);
+  handToken++;
+  handDrawing = false;
+  handCurrent = null;
+  const kind = handKind;
+  $("#handBack").hidden = true;
+  if (!save || !kind) return;
+  const input = $(kind === "sky" ? "#skyInput" : "#rainInput");
+  input.value = handDraft.slice(0, 24);
+}
+function bindHand() {
+  const canvas = $("#handCanvas");
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.button != null && event.button !== 0) return;
+    event.preventDefault();
+    try { canvas.setPointerCapture(event.pointerId); } catch (err) {}
+    clearTimeout(handTimer);
+    handToken++;
+    handDrawing = true;
+    handCurrent = [pointOf(event)];
+    drawHand();
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!handDrawing) return;
+    event.preventDefault();
+    const extra = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+    (extra.length ? extra : [event]).forEach(item => handCurrent.push(pointOf(item)));
+    drawHand();
+  });
+  const finish = (event) => {
+    if (!handDrawing) return;
+    if (event) event.preventDefault();
+    const stroke = handCurrent || [];
+    handDrawing = false;
+    handCurrent = null;
+    let len = 0;
+    for (let i = 1; i < stroke.length; i++) len += Math.hypot(stroke[i][0] - stroke[i - 1][0], stroke[i][1] - stroke[i - 1][1]);
+    if (len >= 8) handStrokes.push(stroke);
+    drawHand();
+    clearTimeout(handTimer);
+    if (handStrokes.length) handTimer = setTimeout(recognizeHand, 550);
+    else showCands([]);
+  };
+  canvas.addEventListener("pointerup", finish);
+  canvas.addEventListener("pointercancel", finish);
+  $("#handUndo").addEventListener("click", () => {
+    handStrokes.pop();
+    handToken++;
+    clearTimeout(handTimer);
+    drawHand();
+    if (handStrokes.length) handTimer = setTimeout(recognizeHand, 200);
+    else {
+      showCands([]);
+      $("#handHint").textContent = "在格內寫一個字，再點選正確的字。";
+    }
+  });
+  $("#handClear").addEventListener("click", () => {
+    handStrokes = [];
+    handToken++;
+    clearTimeout(handTimer);
+    showCands([]);
+    $("#handHint").textContent = "在格內寫一個字，再點選正確的字。";
+    drawHand();
+  });
+  $("#handBackspace").addEventListener("click", () => {
+    handDraft = Array.from(handDraft).slice(0, -1).join("");
+    paintDraft();
+  });
+  $("#handDone").addEventListener("click", () => closeHand(true));
+  $("#handClose").addEventListener("click", () => closeHand(false));
+}
+bindHand();
 
 function nativeFull() {
   return document.fullscreenElement || document.webkitFullscreenElement || null;
