@@ -92,10 +92,69 @@
     color: #fff;
     font-size: 18px;
   }
-  .ask-reveal {
+  .ask-reveal, .ask-hand {
     background: #fff;
     color: var(--sea);
   }
+  .write-back {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgba(28, 49, 68, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .write-pad {
+    width: min(460px, 100%);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    background: #fff;
+    border: 3px solid var(--ink);
+    border-radius: 20px;
+    padding: 14px 14px 12px;
+  }
+  .write-pad h2 { margin: 0 0 8px; font-size: 22px; text-align: center; }
+  .write-which { display: flex; gap: 8px; margin-bottom: 8px; }
+  .write-which button {
+    flex: 1;
+    min-height: 48px;
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+    font-weight: 800;
+  }
+  .write-which button[aria-pressed="true"] { background: var(--sea); color: #fff; border-color: var(--sea); }
+  .write-preview {
+    min-height: 42px;
+    margin: 0 0 8px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 800;
+  }
+  #writePad {
+    width: min(280px, 78vw);
+    aspect-ratio: 1;
+    display: block;
+    margin: 0 auto;
+    background: #fff;
+    border: 3px solid var(--ink);
+    border-radius: 16px;
+    touch-action: none;
+  }
+  .write-note { min-height: 24px; margin: 8px 0 0; text-align: center; font-weight: 700; color: #9a3412; }
+  .write-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+  .write-actions button {
+    min-height: 48px;
+    min-width: 108px;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: #fff;
+    font-weight: 800;
+    padding: 8px 12px;
+  }
+  #writeNext, #writeDone { background: var(--sea); color: #fff; border-color: var(--sea); }
   html.assess .sky-layout { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); }
   html.assess .side-rain, html.assess .side-sky > h2 { display: none; }
   html.assess #badgeStat, html.assess .pstat { display: none; }
@@ -384,6 +443,7 @@
           <input id="rainInput" type="text" maxlength="24" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="輸入降雨" placeholder="輸入詞語">
           <button type="button" id="rainMic" aria-pressed="false">語音</button>
         </div>
+        <button type="button" class="ask-go ask-hand" id="handBtn">手寫</button>
         <button type="button" class="ask-go" id="askGo">確定</button>
         <button type="button" class="ask-go ask-reveal" id="askReveal" hidden>正確答案</button>
       </div>
@@ -643,6 +703,25 @@
       </div>
     </div>
   </section>
+</div>
+<div class="write-back" id="writeBox" hidden>
+  <div class="write-pad" role="dialog" aria-modal="true" aria-labelledby="writeTitle">
+    <h2 id="writeTitle">手寫答案</h2>
+    <div class="write-which">
+      <button type="button" id="writeSky" aria-pressed="true">寫天色</button>
+      <button type="button" id="writeRain" aria-pressed="false">寫降雨</button>
+    </div>
+    <p class="write-preview" id="writePreview">在田字格寫一個字</p>
+    <canvas id="writePad" width="300" height="300" aria-label="手寫格"></canvas>
+    <p class="write-note" id="writeNote"></p>
+    <div class="write-actions">
+      <button type="button" id="writeNext">這個字寫好了</button>
+      <button type="button" id="writeUndo">刪去一字</button>
+      <button type="button" id="writeClear">清除</button>
+      <button type="button" id="writeDone">完成</button>
+      <button type="button" id="writeClose">返回</button>
+    </div>
+  </div>
 </div>
 <div class="tip-back" id="wordTip" hidden role="alertdialog" aria-modal="true" aria-labelledby="wordTipText">
   <div class="tip-card">
@@ -1643,7 +1722,7 @@ function startRound() {
 function quizLine() {
   const q = currentQuiz();
   const clue = q.clue ? q.clue : "看看圖畫。";
-  return `第 ${quizIndex + 1} 題，共 ${QUIZ.length} 題。${clue}用書內的詞語說出天色和降雨。`;
+  return `第 ${quizIndex + 1} 題，共 ${QUIZ.length} 題。${clue}用書內的詞語說出、輸入或手寫天色和降雨。`;
 }
 
 const TERM_ALIAS = {
@@ -1974,6 +2053,7 @@ function setAssess(on) {
   $("#skyAsk").hidden = !on;
   stopListen();
   dismissTip();
+  $("#writeBox").hidden = true;
   if (on) {
     if (page !== "sky") showPage("sky");
     quizSaved = { skyId, rainId, focus, placeRain: Object.assign({}, placeRain) };
@@ -2007,6 +2087,241 @@ $("#assessBtn").addEventListener("click", () => {
   });
   $(mic).addEventListener("click", () => startListen(kind));
 });
+const WRITE_CHARS = Array.from("陽光充沛天色明朗少雲多密陰沒有雨微大驟雷暴小細陣晴烏厚落毛行打無聚");
+let writeTemplates = null;
+let writeField = "sky";
+const written = { sky: "", rain: "" };
+function paintWriteGrid() {
+  const canvas = $("#writePad");
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#d7e6f0";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 12);
+  ctx.lineTo(w / 2, h - 12);
+  ctx.moveTo(12, h / 2);
+  ctx.lineTo(w - 12, h / 2);
+  ctx.stroke();
+}
+function bindWritePad() {
+  const canvas = $("#writePad");
+  const ctx = canvas.getContext("2d");
+  let drawing = false;
+  let last = null;
+  const point = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * canvas.width / r.width,
+      y: (e.clientY - r.top) * canvas.height / r.height
+    };
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    drawing = true;
+    last = point(e);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    ctx.strokeStyle = "#1a1a1a";
+    ctx.fillStyle = "#1a1a1a";
+    ctx.lineWidth = 16;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drawing) return;
+    const p = point(e);
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    last = p;
+    e.preventDefault();
+  });
+  const stop = () => { drawing = false; };
+  canvas.addEventListener("pointerup", stop);
+  canvas.addEventListener("pointercancel", stop);
+}
+function writeInk(canvas) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const data = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  let n = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i] < 70 && data[i + 1] < 70 && data[i + 2] < 70) {
+        n++;
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  return { n, minX, minY, maxX, maxY, data, w, h };
+}
+function writeGrid(canvas) {
+  const size = 40;
+  const found = writeInk(canvas);
+  const mask = new Float32Array(size * size);
+  if (!found.n) return mask;
+  const bw = found.maxX - found.minX + 1;
+  const bh = found.maxY - found.minY + 1;
+  const side = Math.max(bw, bh);
+  const ox = found.minX - Math.floor((side - bw) / 2);
+  const oy = found.minY - Math.floor((side - bh) / 2);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const sx = ox + Math.floor((x + 0.5) * side / size);
+      const sy = oy + Math.floor((y + 0.5) * side / size);
+      if (sx < 0 || sy < 0 || sx >= found.w || sy >= found.h) continue;
+      const si = (sy * found.w + sx) * 4;
+      if (found.data[si] < 70 && found.data[si + 1] < 70 && found.data[si + 2] < 70) mask[y * size + x] = 1;
+    }
+  }
+  const soft = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let s = 0;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const yy = y + dy;
+          const xx = x + dx;
+          if (yy < 0 || xx < 0 || yy >= size || xx >= size) continue;
+          s += mask[yy * size + xx];
+        }
+      }
+      soft[y * size + x] = s;
+    }
+  }
+  return soft;
+}
+function ensureWriteTemplates() {
+  if (writeTemplates) return;
+  writeTemplates = [];
+  const fonts = [
+    "400 180px KaiTi, STKaiti, BiauKai, Kaiti TC, 標楷體, serif",
+    "700 180px PingFang HK, Heiti TC, Noto Sans TC, sans-serif"
+  ];
+  const holder = document.createElement("canvas");
+  holder.width = 300;
+  holder.height = 300;
+  const ctx = holder.getContext("2d");
+  WRITE_CHARS.forEach((ch) => {
+    fonts.forEach((font) => {
+      ctx.clearRect(0, 0, 300, 300);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, 300, 300);
+      ctx.fillStyle = "#111";
+      ctx.font = font;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ch, 150, 158);
+      writeTemplates.push({ ch, grid: writeGrid(holder) });
+    });
+  });
+}
+function writeCosine(a, b) {
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  if (!na || !nb) return 0;
+  return dot / Math.sqrt(na * nb);
+}
+function readWriteChar() {
+  const canvas = $("#writePad");
+  const ink = writeInk(canvas);
+  if (ink.n < 80) return "";
+  ensureWriteTemplates();
+  const grid = writeGrid(canvas);
+  let best = "";
+  let score = 0;
+  writeTemplates.forEach((t) => {
+    const s = writeCosine(grid, t.grid);
+    if (s > score) {
+      score = s;
+      best = t.ch;
+    }
+  });
+  if (score < 0.66) return "";
+  return best;
+}
+function showWriteText() {
+  const text = written[writeField];
+  $("#writePreview").textContent = text || "在田字格寫一個字";
+  $("#writeSky").setAttribute("aria-pressed", writeField === "sky" ? "true" : "false");
+  $("#writeRain").setAttribute("aria-pressed", writeField === "rain" ? "true" : "false");
+}
+function openWrite(field) {
+  writeField = field;
+  written.sky = $("#skyInput").value;
+  written.rain = $("#rainInput").value;
+  $("#writeNote").textContent = "";
+  paintWriteGrid();
+  showWriteText();
+  stopListen();
+  $("#writeBox").hidden = false;
+}
+function takeWriteChar() {
+  const ch = readWriteChar();
+  if (!ch) {
+    $("#writeNote").textContent = "認不到，請把字寫大一點、寫清楚。";
+    return false;
+  }
+  written[writeField] += ch;
+  $("#writeNote").textContent = "";
+  paintWriteGrid();
+  showWriteText();
+  return true;
+}
+function finishWrite() {
+  if (writeInk($("#writePad")).n >= 80 && !takeWriteChar()) return;
+  const text = written[writeField];
+  if (!text) {
+    $("#writeNote").textContent = "請先寫字。";
+    return;
+  }
+  const input = writeField === "sky" ? $("#skyInput") : $("#rainInput");
+  input.value = text;
+  $("#writeBox").hidden = true;
+  input.focus();
+}
+$("#handBtn").addEventListener("click", () => openWrite("sky"));
+$("#writeSky").addEventListener("click", () => { writeField = "sky"; showWriteText(); });
+$("#writeRain").addEventListener("click", () => { writeField = "rain"; showWriteText(); });
+$("#writeNext").addEventListener("click", takeWriteChar);
+$("#writeUndo").addEventListener("click", () => {
+  written[writeField] = written[writeField].slice(0, -1);
+  $("#writeNote").textContent = "";
+  showWriteText();
+});
+$("#writeClear").addEventListener("click", () => {
+  paintWriteGrid();
+  $("#writeNote").textContent = "";
+});
+$("#writeDone").addEventListener("click", finishWrite);
+$("#writeClose").addEventListener("click", () => { $("#writeBox").hidden = true; });
+$("#writeBox").addEventListener("click", (e) => {
+  if (e.target.id === "writeBox") $("#writeBox").hidden = true;
+});
+bindWritePad();
 $("#askGo").addEventListener("click", submitBoth);
 $("#askReveal").addEventListener("click", revealAnswer);
 $("#wordTipOk").addEventListener("click", hideWordTip);
