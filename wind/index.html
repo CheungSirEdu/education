@@ -149,6 +149,54 @@
     font-size: clamp(18px, 2vw, 22px);
   }
   .answer .send { background: #17324a; color: #fff; border-color: #17324a; }
+  .answer .hand { background: #fff8e8; }
+  .write-back {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(23, 50, 74, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .write-pad {
+    width: min(560px, 100%);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    background: #fff;
+    border: 3px solid #17324a;
+    border-radius: 20px;
+    padding: 14px 14px 12px;
+    text-align: center;
+  }
+  .write-pad h2 { margin: 0 0 4px; font-size: 22px; }
+  .write-pad p { margin: 0 0 8px; font-weight: 700; }
+  .write-grids { display: flex; gap: 12px; justify-content: center; }
+  .write-cell { flex: 1 1 0; min-width: 0; max-width: 240px; }
+  .write-cell span { display: block; font-weight: 800; margin-bottom: 6px; }
+  .write-cell canvas {
+    width: 100%;
+    aspect-ratio: 1;
+    background: #fff;
+    border: 3px solid #17324a;
+    border-radius: 16px;
+    touch-action: none;
+    display: block;
+  }
+  .write-note { min-height: 24px; color: #9a3412; font-weight: 800; }
+  .write-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .write-actions button {
+    min-height: 52px;
+    min-width: 108px;
+    border: 3px solid #17324a;
+    border-radius: 16px;
+    background: #fff;
+    color: #17324a;
+    font-weight: 800;
+    padding: 8px 14px;
+  }
+  .write-actions .write-done { background: #17324a; color: #fff; }
   .answer .mic.on { background: #d21f1f; color: #fff; border-color: #7c0e0e; }
   .answer button:disabled, .answer input:disabled { opacity: 0.55; }
   .choice {
@@ -241,7 +289,24 @@
     <input id="answerText" type="text" inputmode="text" autocomplete="off" enterkeyhint="done" placeholder="在這裡輸入" aria-label="用文字答風力">
     <button type="submit" class="send">確定</button>
     <button type="button" class="mic" id="mic">語音</button>
+    <button type="button" class="hand" id="handBtn">手寫</button>
   </form>
+</div>
+<div class="write-back" id="writeBox" hidden>
+  <div class="write-pad" role="dialog" aria-modal="true" aria-labelledby="writeTitle">
+    <h2 id="writeTitle">手寫答案</h2>
+    <p>在田字格寫兩個字。</p>
+    <div class="write-grids">
+      <label class="write-cell"><span>第一個字</span><canvas id="pad0" width="300" height="300"></canvas></label>
+      <label class="write-cell"><span>第二個字</span><canvas id="pad1" width="300" height="300"></canvas></label>
+    </div>
+    <p class="write-note" id="writeNote"></p>
+    <div class="write-actions">
+      <button type="button" id="writeClear">清除</button>
+      <button type="button" class="write-done" id="writeDone">完成</button>
+      <button type="button" id="writeClose">返回</button>
+    </div>
+  </div>
 </div>
 <script>
 const LEVEL = {
@@ -301,6 +366,7 @@ const choiceButtons = [...document.querySelectorAll(".choice")];
 const answerForm = document.getElementById("answer");
 const answerText = document.getElementById("answerText");
 const micBtn = document.getElementById("mic");
+const handBtn = document.getElementById("handBtn");
 const WIND_WORDS = [
   ["storm", ["暴風", "暴风"]],
   ["strong", ["強風", "强風", "强风", "強风"]],
@@ -469,6 +535,7 @@ function setAnswerEnabled(on) {
   answerText.disabled = !on;
   answerForm.querySelector(".send").disabled = !on;
   micBtn.disabled = !on;
+  handBtn.disabled = !on;
 }
 function enterLook() {
   mode = "look";
@@ -476,6 +543,7 @@ function enterLook() {
   quizToken += 1;
   stopMic();
   document.body.classList.remove("quiz");
+  document.getElementById("writeBox").hidden = true;
   modeLook.setAttribute("aria-selected", "true");
   modeQuiz.setAttribute("aria-selected", "false");
   scoreEl.hidden = true;
@@ -506,7 +574,7 @@ function newQuestion() {
   snapView();
   clearPressed();
   nextBtn.hidden = true;
-  showText("看一看海面和旗。", "用語音或文字作答。");
+  showText("看一看海面和旗。", "用語音、文字或手寫作答。");
 }
 function heardKey(text) {
   const s = String(text || "").replace(/\s/g, "");
@@ -622,6 +690,197 @@ answerForm.addEventListener("submit", (e) => {
   answerWith(answerText.value);
 });
 micBtn.addEventListener("click", startMic);
+const WRITE_CHARS = ["輕", "微", "和", "緩", "強", "風", "暴", "暖"];
+let writeTemplates = null;
+function paintWriteGrid(canvas) {
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#d7e3ee";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 12);
+  ctx.lineTo(w / 2, h - 12);
+  ctx.moveTo(12, h / 2);
+  ctx.lineTo(w - 12, h / 2);
+  ctx.stroke();
+}
+function bindWritePad(canvas) {
+  const ctx = canvas.getContext("2d");
+  let drawing = false;
+  let last = null;
+  const point = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * canvas.width / r.width,
+      y: (e.clientY - r.top) * canvas.height / r.height
+    };
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    drawing = true;
+    last = point(e);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    ctx.strokeStyle = "#1a1a1a";
+    ctx.fillStyle = "#1a1a1a";
+    ctx.lineWidth = 16;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drawing) return;
+    const p = point(e);
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    last = p;
+    e.preventDefault();
+  });
+  const stop = () => { drawing = false; };
+  canvas.addEventListener("pointerup", stop);
+  canvas.addEventListener("pointercancel", stop);
+}
+function writeInk(canvas) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const data = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+  let minX = w, minY = h, maxX = -1, maxY = -1, n = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i] < 70 && data[i + 1] < 70 && data[i + 2] < 70) {
+        n++;
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  return { n, minX, minY, maxX, maxY, data, w, h };
+}
+function writeGrid(canvas) {
+  const size = 40;
+  const found = writeInk(canvas);
+  const mask = new Float32Array(size * size);
+  if (!found.n) return mask;
+  const bw = found.maxX - found.minX + 1;
+  const bh = found.maxY - found.minY + 1;
+  const side = Math.max(bw, bh);
+  const ox = found.minX - Math.floor((side - bw) / 2);
+  const oy = found.minY - Math.floor((side - bh) / 2);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const sx = ox + Math.floor((x + 0.5) * side / size);
+      const sy = oy + Math.floor((y + 0.5) * side / size);
+      if (sx < 0 || sy < 0 || sx >= found.w || sy >= found.h) continue;
+      const si = (sy * found.w + sx) * 4;
+      if (found.data[si] < 70 && found.data[si + 1] < 70 && found.data[si + 2] < 70) mask[y * size + x] = 1;
+    }
+  }
+  const soft = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let s = 0;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const yy = y + dy, xx = x + dx;
+          if (yy < 0 || xx < 0 || yy >= size || xx >= size) continue;
+          s += mask[yy * size + xx];
+        }
+      }
+      soft[y * size + x] = s;
+    }
+  }
+  return soft;
+}
+function ensureWriteTemplates() {
+  if (writeTemplates) return;
+  writeTemplates = [];
+  const fonts = [
+    "400 180px KaiTi, STKaiti, BiauKai, Kaiti TC, 標楷體, serif",
+    "700 180px PingFang HK, Heiti TC, Noto Sans TC, sans-serif"
+  ];
+  const holder = document.createElement("canvas");
+  holder.width = 300;
+  holder.height = 300;
+  const ctx = holder.getContext("2d");
+  WRITE_CHARS.forEach((ch) => {
+    fonts.forEach((font) => {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, 300, 300);
+      ctx.fillStyle = "#111";
+      ctx.font = font;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ch, 150, 158);
+      writeTemplates.push({ ch, grid: writeGrid(holder) });
+    });
+  });
+}
+function writeCosine(a, b) {
+  let dot = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  if (!na || !nb) return 0;
+  return dot / Math.sqrt(na * nb);
+}
+function readWriteChar(canvas) {
+  if (writeInk(canvas).n < 80) return "";
+  ensureWriteTemplates();
+  const grid = writeGrid(canvas);
+  let best = "", score = 0;
+  writeTemplates.forEach((t) => {
+    const s = writeCosine(grid, t.grid);
+    if (s > score) { score = s; best = t.ch; }
+  });
+  if (score < 0.66) return "";
+  return best;
+}
+function openWrite() {
+  if (mode !== "quiz" || quizLocked) return;
+  paintWriteGrid(document.getElementById("pad0"));
+  paintWriteGrid(document.getElementById("pad1"));
+  document.getElementById("writeNote").textContent = "";
+  stopMic();
+  document.getElementById("writeBox").hidden = false;
+}
+handBtn.addEventListener("click", openWrite);
+bindWritePad(document.getElementById("pad0"));
+bindWritePad(document.getElementById("pad1"));
+document.getElementById("writeClear").addEventListener("click", () => {
+  paintWriteGrid(document.getElementById("pad0"));
+  paintWriteGrid(document.getElementById("pad1"));
+  document.getElementById("writeNote").textContent = "";
+});
+document.getElementById("writeClose").addEventListener("click", () => {
+  document.getElementById("writeBox").hidden = true;
+});
+document.getElementById("writeBox").addEventListener("click", (e) => {
+  if (e.target.id === "writeBox") document.getElementById("writeBox").hidden = true;
+});
+document.getElementById("writeDone").addEventListener("click", () => {
+  const a = readWriteChar(document.getElementById("pad0"));
+  const b = readWriteChar(document.getElementById("pad1"));
+  if (!a || !b) {
+    document.getElementById("writeNote").textContent = "認不到，請把兩個字寫大一點、寫清楚。";
+    return;
+  }
+  document.getElementById("writeBox").hidden = true;
+  answerText.value = a + b;
+  answerWith(a + b);
+});
 const fullBtn = document.getElementById("fullBtn");
 function fullOn() {
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
