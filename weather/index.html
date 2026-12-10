@@ -205,6 +205,21 @@
     .cell { width: min(100%, 520px); max-width: 520px; }
   }
   .judge.bad { color: var(--hot); }
+  #okBox { background: rgba(42, 33, 24, .72); }
+  .ok-box { padding: 32px 28px 28px; }
+  .ok-word {
+    margin: 0 0 6px;
+    font-size: 72px;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    line-height: 1.1;
+  }
+  .ok-msg {
+    margin: 0;
+    font-size: 40px;
+    font-weight: 900;
+    color: var(--good);
+  }
   .play {
     display: grid;
     grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
@@ -679,6 +694,12 @@
     </div>
   </div>
 </div>
+<div class="mask" id="okBox" hidden>
+  <div class="dialog ok-box" role="dialog" aria-modal="true" aria-labelledby="okWord" aria-describedby="okMsg">
+    <p id="okWord" class="ok-word"></p>
+    <p id="okMsg" class="ok-msg">答對了</p>
+  </div>
+</div>
 <div class="mask" id="bookBox" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="bookMsg">
     <p id="bookMsg">請你使用書本內的形容詞</p>
@@ -975,6 +996,7 @@
     setJudge("", "");
     hideBookBox();
     hideWriteBox();
+    hideOkBox();
     layoutWeathers();
     render();
   }
@@ -987,6 +1009,17 @@
 
   function hideBookBox() {
     document.getElementById("bookBox").hidden = true;
+  }
+
+  var okAdvance = null;
+
+  function hideOkBox() {
+    document.getElementById("okBox").hidden = true;
+  }
+
+  function showOkBox(text) {
+    document.getElementById("okWord").textContent = text;
+    document.getElementById("okBox").hidden = false;
   }
 
   function checkWord(raw) {
@@ -1002,14 +1035,16 @@
       return;
     }
     locking = true;
-    revealed = true;
-    render();
     var last = step >= deck.length - 1;
     var mine = ++playToken;
-    setJudge(last ? "答對了，這是" + hit.text + "。四個情景都完成了。" : "答對了，這是" + hit.text + "。下一個情景來了。", "ok");
-    window.setTimeout(function () {
+    setJudge("", "");
+    document.getElementById("answer").hidden = true;
+    showOkBox(hit.text);
+    function go() {
       if (mine !== playToken || mode !== "assess") return;
-      revealed = false;
+      if (document.getElementById("okBox").hidden) return;
+      okAdvance = null;
+      hideOkBox();
       document.getElementById("word").value = "";
       if (last) finished = true;
       else {
@@ -1019,7 +1054,9 @@
       locking = false;
       render();
       if (!finished) setJudge("新的情景來了。請說出氣溫。", "ok");
-    }, 1200);
+    }
+    okAdvance = go;
+    window.setTimeout(go, 1700);
   }
 
   document.getElementById("modes").addEventListener("click", function (e) {
@@ -1039,13 +1076,17 @@
     e.preventDefault();
     checkWord(document.getElementById("word").value);
   });
+  document.getElementById("okBox").addEventListener("click", function () {
+    if (okAdvance) okAdvance();
+  });
   document.getElementById("bookOk").addEventListener("click", hideBookBox);
   document.getElementById("bookBox").addEventListener("click", function (e) {
     if (e.target.id === "bookBox") hideBookBox();
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
-    if (!document.getElementById("writeBox").hidden) hideWriteBox();
+    if (!document.getElementById("okBox").hidden && okAdvance) okAdvance();
+    else if (!document.getElementById("writeBox").hidden) hideWriteBox();
     else if (!document.getElementById("bookBox").hidden) hideBookBox();
   });
 
@@ -1155,6 +1196,8 @@
 
   document.getElementById("again").addEventListener("click", function () {
     playToken += 1;
+    okAdvance = null;
+    hideOkBox();
     newAssessRound();
     document.getElementById("word").value = "";
     setJudge("", "");
