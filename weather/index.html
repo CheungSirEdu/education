@@ -560,7 +560,7 @@
       <form class="answer" id="answer" hidden>
         <p class="ask" id="ask">說出或輸入這個情景的氣溫。</p>
         <div class="answer-row" id="answerRow">
-          <input id="word" type="text" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="氣溫詞語" placeholder="在這裡打字">
+          <input id="word" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="氣溫詞語" placeholder="在這裡打字">
           <button type="submit">提交</button>
           <button type="button" id="mic" aria-pressed="false">用語音說</button>
         </div>
@@ -904,6 +904,7 @@
     locking = false;
     revealed = false;
     if (hearing) {
+      micStop = true;
       try { hearing.stop(); } catch (err) {}
     }
     if (mode === "assess") newAssessRound();
@@ -984,44 +985,105 @@
 
   var mic = document.getElementById("mic");
   var hearing = null;
+  var micStop = false;
+  var micSent = false;
+  var micHeard = "";
+  var micShown = "";
+
+  function micIdle() {
+    hearing = null;
+    mic.setAttribute("aria-pressed", "false");
+    mic.textContent = "用語音說";
+  }
+
+  function deliverHeard() {
+    if (micSent || !micHeard) return;
+    micSent = true;
+    if (micShown) document.getElementById("word").value = micShown;
+    checkWord(micHeard);
+  }
+
   mic.addEventListener("click", function () {
     var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Rec) {
-      setJudge("這部裝置沒有語音輸入，請打字。", "bad");
+      setJudge("這部瀏覽器沒有語音輸入。請用 Chrome 或 Safari，或直接打字。", "bad");
       return;
     }
     if (hearing) {
+      micStop = true;
       try { hearing.stop(); } catch (err) {}
       return;
     }
+    micStop = false;
+    micSent = false;
+    micHeard = "";
+    micShown = "";
     var rec = new Rec();
     hearing = rec;
     rec.lang = "zh-HK";
-    rec.interimResults = false;
+    rec.continuous = false;
+    rec.interimResults = true;
     rec.maxAlternatives = 5;
     mic.setAttribute("aria-pressed", "true");
     mic.textContent = "正在聽…";
     setJudge("請說出這個情景的氣溫。", "");
     rec.onresult = function (ev) {
-      var said = "";
-      var alts = ev.results[0];
-      for (var i = 0; i < alts.length; i++) said += alts[i].transcript + " ";
-      document.getElementById("word").value = normWord(alts[0].transcript);
-      checkWord(said);
+      var chunks = [];
+      var bag = [];
+      var finalReady = false;
+      var i, j, row;
+      for (i = 0; i < ev.results.length; i++) {
+        row = ev.results[i];
+        if (row[0] && row[0].transcript) chunks.push(row[0].transcript);
+        for (j = 0; j < row.length; j++) {
+          if (row[j] && row[j].transcript) bag.push(row[j].transcript);
+        }
+        if (row.isFinal) finalReady = true;
+      }
+      var shown = normWord(chunks.join(""));
+      if (shown) {
+        micShown = shown;
+        document.getElementById("word").value = shown;
+      }
+      if (bag.length) micHeard = bag.join(" ");
+      if (finalReady) {
+        deliverHeard();
+        try { rec.stop(); } catch (err2) {}
+      }
     };
-    rec.onerror = function () {
+    rec.onerror = function (ev) {
+      var code = ev && ev.error ? ev.error : "";
+      if (micStop || code === "aborted") return;
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        setJudge("請允許使用麥克風，然後再按一次。iPad 或 iPhone 請在網址列選「AA」，再開麥克風。", "bad");
+        return;
+      }
+      if (code === "audio-capture") {
+        setJudge("找不到麥克風，請改為打字。", "bad");
+        return;
+      }
+      if (code === "network") {
+        setJudge("語音需要網絡，請檢查是否已連上網，或改為打字。", "bad");
+        return;
+      }
+      if (code === "language-not-supported") {
+        setJudge("這部裝置未有中文語音，請改為打字。", "bad");
+        return;
+      }
       setJudge("聽不清楚，請再說一次，或改為打字。", "bad");
     };
     rec.onend = function () {
-      hearing = null;
-      mic.setAttribute("aria-pressed", "false");
-      mic.textContent = "用語音說";
+      if (!micStop && !micSent && micHeard) deliverHeard();
+      else if (!micStop && !micSent && !micHeard && !document.getElementById("judge").textContent) {
+        setJudge("聽不清楚，請再說一次，或改為打字。", "bad");
+      }
+      micIdle();
     };
-    try { rec.start(); } catch (err) {
-      hearing = null;
-      mic.setAttribute("aria-pressed", "false");
-      mic.textContent = "用語音說";
-      setJudge("現在不能用語音，請打字。", "bad");
+    try {
+      rec.start();
+    } catch (err) {
+      micIdle();
+      setJudge("現在不能用語音，請再按一次，或改為打字。", "bad");
     }
   });
 
