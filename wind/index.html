@@ -173,7 +173,7 @@
   .write-pad h2 { margin: 0 0 4px; font-size: 22px; }
   .write-pad p { margin: 0 0 8px; font-weight: 700; }
   .write-grids { display: flex; gap: 12px; justify-content: center; }
-  .write-cell { flex: 1 1 0; min-width: 0; max-width: 240px; }
+  .write-cell { flex: 1 1 0; min-width: 0; max-width: 240px; display: flex; flex-direction: column; }
   .write-cell span { display: block; font-weight: 800; margin-bottom: 6px; }
   .write-cell canvas {
     width: 100%;
@@ -183,6 +183,16 @@
     border-radius: 16px;
     touch-action: none;
     display: block;
+  }
+  .write-clear {
+    margin-top: 8px;
+    min-height: 52px;
+    border: 3px solid #17324a;
+    border-radius: 16px;
+    background: #fff;
+    color: #17324a;
+    font-weight: 800;
+    font-size: 18px;
   }
   .write-note { min-height: 24px; color: #9a3412; font-weight: 800; }
   .write-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -211,7 +221,7 @@
   .choice[data-wind="strong"][aria-pressed="true"] { background: #e07a12; border-color: #8a4808; }
   .choice[data-wind="storm"][aria-pressed="true"] { background: #d21f1f; border-color: #7c0e0e; }
   .choice.miss { background: #fff1f1; border-color: #d21f1f; color: #9f1239; }
-  .choice:focus-visible, .modes button:focus-visible, .next:focus-visible, .full:focus-visible, .answer button:focus-visible, .answer input:focus-visible {
+  .choice:focus-visible, .modes button:focus-visible, .next:focus-visible, .full:focus-visible, .answer button:focus-visible, .answer input:focus-visible, .write-clear:focus-visible, .write-actions button:focus-visible {
     outline: 3px solid #123;
     outline-offset: 2px;
   }
@@ -247,6 +257,10 @@
     .choice { min-height: 48px; font-size: 20px; border-radius: 12px; }
     .modes button, .next, .full { min-height: 44px; }
     header { padding-right: 104px; }
+    .write-cell { max-width: 104px; }
+    .write-clear, .write-actions button { min-height: 44px; }
+    .write-pad h2 { font-size: 18px; }
+    .write-pad { padding: 8px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .choice.miss { animation: none; }
@@ -297,12 +311,19 @@
     <h2 id="writeTitle">手寫答案</h2>
     <p>在田字格寫兩個字。</p>
     <div class="write-grids">
-      <label class="write-cell"><span>第一個字</span><canvas id="pad0" width="300" height="300"></canvas></label>
-      <label class="write-cell"><span>第二個字</span><canvas id="pad1" width="300" height="300"></canvas></label>
+      <div class="write-cell">
+        <span>第一個字</span>
+        <canvas id="pad0" width="300" height="300"></canvas>
+        <button type="button" class="write-clear" id="pad0Clear" aria-label="清除第一個字">清除</button>
+      </div>
+      <div class="write-cell">
+        <span>第二個字</span>
+        <canvas id="pad1" width="300" height="300"></canvas>
+        <button type="button" class="write-clear" id="pad1Clear" aria-label="清除第二個字">清除</button>
+      </div>
     </div>
     <p class="write-note" id="writeNote"></p>
     <div class="write-actions">
-      <button type="button" id="writeClear">清除</button>
       <button type="button" class="write-done" id="writeDone">完成</button>
       <button type="button" id="writeClose">返回</button>
     </div>
@@ -767,25 +788,70 @@ function writeInk(canvas) {
   }
   return { n, minX, minY, maxX, maxY, data, w, h };
 }
-function writeGrid(canvas) {
-  const size = 40;
-  const found = writeInk(canvas);
-  const mask = new Float32Array(size * size);
-  if (!found.n) return mask;
-  const bw = found.maxX - found.minX + 1;
-  const bh = found.maxY - found.minY + 1;
-  const side = Math.max(bw, bh);
-  const ox = found.minX - Math.floor((side - bw) / 2);
-  const oy = found.minY - Math.floor((side - bh) / 2);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const sx = ox + Math.floor((x + 0.5) * side / size);
-      const sy = oy + Math.floor((y + 0.5) * side / size);
-      if (sx < 0 || sy < 0 || sx >= found.w || sy >= found.h) continue;
-      const si = (sy * found.w + sx) * 4;
-      if (found.data[si] < 70 && found.data[si + 1] < 70 && found.data[si + 2] < 70) mask[y * size + x] = 1;
+const WRITE_SIZE = 40;
+function writePoints(canvas) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const data = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+  const pts = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i] < 70 && data[i + 1] < 70 && data[i + 2] < 70) pts.push(x, y);
     }
   }
+  return pts;
+}
+function pointsToMask(pts, deg, zx, zy, scaleFirst) {
+  const size = WRITE_SIZE;
+  const mask = new Uint8Array(size * size);
+  const n = pts.length / 2;
+  if (!n) return mask;
+  let cx = 0, cy = 0;
+  for (let i = 0; i < pts.length; i += 2) { cx += pts[i]; cy += pts[i + 1]; }
+  cx /= n;
+  cy /= n;
+  const rad = deg * Math.PI / 180;
+  const c = Math.cos(rad), s = Math.sin(rad);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const rx = new Float32Array(n);
+  const ry = new Float32Array(n);
+  for (let i = 0, k = 0; k < n; i += 2, k++) {
+    let dx = pts[i] - cx, dy = pts[i + 1] - cy;
+    let px, py;
+    if (scaleFirst) {
+      dx *= zx;
+      dy *= zy;
+      px = c * dx - s * dy;
+      py = s * dx + c * dy;
+    } else {
+      px = c * dx - s * dy;
+      py = s * dx + c * dy;
+      px *= zx;
+      py *= zy;
+    }
+    rx[k] = px;
+    ry[k] = py;
+    if (px < minX) minX = px;
+    if (py < minY) minY = py;
+    if (px > maxX) maxX = px;
+    if (py > maxY) maxY = py;
+  }
+  const bw = Math.max(maxX - minX, 1);
+  const bh = Math.max(maxY - minY, 1);
+  const side = Math.max(bw, bh);
+  const ox = minX - (side - bw) / 2;
+  const oy = minY - (side - bh) / 2;
+  for (let k = 0; k < n; k++) {
+    const gx = Math.floor((rx[k] - ox) / side * (size - 1));
+    const gy = Math.floor((ry[k] - oy) / side * (size - 1));
+    if (gx < 0 || gy < 0 || gx >= size || gy >= size) continue;
+    mask[gy * size + gx] = 1;
+  }
+  return mask;
+}
+function blurMask(mask) {
+  const size = WRITE_SIZE;
   const soft = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -813,16 +879,32 @@ function ensureWriteTemplates() {
   holder.width = 300;
   holder.height = 300;
   const ctx = holder.getContext("2d");
+  const paint = (ch, font, mode) => {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 300, 300);
+    ctx.fillStyle = "#111";
+    ctx.strokeStyle = "#111";
+    ctx.font = font;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 18;
+    if (mode === "fill") ctx.fillText(ch, 150, 158);
+    else if (mode === "thick") {
+      ctx.strokeText(ch, 150, 158);
+      ctx.fillText(ch, 150, 158);
+    } else {
+      ctx.fillText(ch, 142, 150);
+      ctx.fillText(ch, 158, 166);
+      ctx.fillText(ch, 150, 158);
+    }
+    writeTemplates.push({ ch, grid: blurMask(pointsToMask(writePoints(holder), 0, 1, 1, true)) });
+  };
   WRITE_CHARS.forEach((ch) => {
     fonts.forEach((font) => {
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, 300, 300);
-      ctx.fillStyle = "#111";
-      ctx.font = font;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(ch, 150, 158);
-      writeTemplates.push({ ch, grid: writeGrid(holder) });
+      paint(ch, font, "fill");
+      paint(ch, font, "thick");
+      paint(ch, font, "smear");
     });
   });
 }
@@ -836,17 +918,40 @@ function writeCosine(a, b) {
   if (!na || !nb) return 0;
   return dot / Math.sqrt(na * nb);
 }
-function readWriteChar(canvas) {
-  if (writeInk(canvas).n < 80) return "";
+function writeRank(canvas) {
   ensureWriteTemplates();
-  const grid = writeGrid(canvas);
-  let best = "", score = 0;
-  writeTemplates.forEach((t) => {
-    const s = writeCosine(grid, t.grid);
-    if (s > score) { score = s; best = t.ch; }
+  const pts = writePoints(canvas);
+  if (pts.length < 80) return { best: "", score: 0, second: 0 };
+  const angles = [0, -10, 10, -18, 18];
+  const shapes = [[1, 1], [1.34, 0.72], [0.72, 1.34]];
+  const bestByChar = new Map();
+  angles.forEach((deg) => {
+    shapes.forEach(([zx, zy]) => {
+      [true, false].forEach((scaleFirst) => {
+        if (deg === 0 && !scaleFirst) return;
+        if (zx === 1 && zy === 1 && !scaleFirst) return;
+        const grid = blurMask(pointsToMask(pts, deg, zx, zy, scaleFirst));
+        writeTemplates.forEach((t) => {
+          const s = writeCosine(grid, t.grid);
+          const prev = bestByChar.get(t.ch) || 0;
+          if (s > prev) bestByChar.set(t.ch, s);
+        });
+      });
+    });
   });
-  if (score < 0.66) return "";
-  return best;
+  let best = "", score = 0, second = 0;
+  bestByChar.forEach((s, ch) => {
+    if (s > score) { second = score; score = s; best = ch; }
+    else if (s > second) second = s;
+  });
+  return { best, score, second };
+}
+function readWriteChar(canvas) {
+  const ranked = writeRank(canvas);
+  const gap = ranked.score - ranked.second;
+  if (ranked.score >= 0.9 && gap >= 0.015) return ranked.best;
+  if (ranked.score >= 0.76 && gap >= 0.03) return ranked.best;
+  return "";
 }
 function openWrite() {
   if (mode !== "quiz" || quizLocked) return;
@@ -859,11 +964,12 @@ function openWrite() {
 handBtn.addEventListener("click", openWrite);
 bindWritePad(document.getElementById("pad0"));
 bindWritePad(document.getElementById("pad1"));
-document.getElementById("writeClear").addEventListener("click", () => {
-  paintWriteGrid(document.getElementById("pad0"));
-  paintWriteGrid(document.getElementById("pad1"));
+function clearWritePad(id) {
+  paintWriteGrid(document.getElementById(id));
   document.getElementById("writeNote").textContent = "";
-});
+}
+document.getElementById("pad0Clear").addEventListener("click", () => clearWritePad("pad0"));
+document.getElementById("pad1Clear").addEventListener("click", () => clearWritePad("pad1"));
 document.getElementById("writeClose").addEventListener("click", () => {
   document.getElementById("writeBox").hidden = true;
 });
@@ -874,7 +980,8 @@ document.getElementById("writeDone").addEventListener("click", () => {
   const a = readWriteChar(document.getElementById("pad0"));
   const b = readWriteChar(document.getElementById("pad1"));
   if (!a || !b) {
-    document.getElementById("writeNote").textContent = "認不到，請把兩個字寫大一點、寫清楚。";
+    const which = !a && !b ? "這兩個字" : (!a ? "第一個字" : "第二個字");
+    document.getElementById("writeNote").textContent = "認不到" + which + "。可以只清除那一格，再寫大一點。";
     return;
   }
   document.getElementById("writeBox").hidden = true;
