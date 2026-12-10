@@ -160,14 +160,16 @@
   }
   #handBtn { background: #fff4d6; }
   .write-pad {
-    width: min(560px, 100%);
-    max-height: calc(100dvh - 24px);
-    overflow: auto;
+    width: min(1040px, 100%);
+    max-height: calc(100dvh - 12px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
-  .write-pad h2 { margin: 0 0 6px; font-size: 22px; }
+  .write-pad h2 { margin: 0 0 6px; font-size: 26px; }
   .write-pad .ask { text-align: center; }
-  .grids { display: flex; gap: 12px; justify-content: center; }
-  .cell { flex: 1 1 0; min-width: 0; max-width: 240px; }
+  .grids { display: flex; gap: 18px; justify-content: center; overflow: auto; min-height: 0; }
+  .cell { flex: 1 1 0; min-width: 0; max-width: 480px; }
   .cell span { display: block; text-align: center; font-weight: 800; margin-bottom: 6px; }
   .cell canvas {
     width: 100%;
@@ -178,7 +180,7 @@
     touch-action: none;
     display: block;
   }
-  .pad-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+  .pad-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; flex: none; }
   .pad-actions button {
     min-height: 52px;
     border: 3px solid var(--ink);
@@ -189,6 +191,11 @@
     padding: 8px 16px;
   }
   #writeDone { background: #1b7f4e; color: white; border-color: #1b7f4e; }
+  @media (max-width: 700px) and (min-height: 620px) {
+    .write-pad { width: 100%; }
+    .grids { flex-direction: column; align-items: center; gap: 10px; }
+    .cell { width: min(100%, 520px); max-width: 520px; }
+  }
   .judge.bad { color: var(--hot); }
   .play {
     display: grid;
@@ -653,8 +660,8 @@
     <h2 id="writeTitle">手寫答案</h2>
     <p class="ask">在田字格寫兩個字。</p>
     <div class="grids">
-      <label class="cell"><span>第一個字</span><canvas id="pad0" width="300" height="300"></canvas></label>
-      <label class="cell"><span>第二個字</span><canvas id="pad1" width="300" height="300"></canvas></label>
+      <label class="cell"><span>第一個字</span><canvas id="pad0" width="640" height="640"></canvas></label>
+      <label class="cell"><span>第二個字</span><canvas id="pad1" width="640" height="640"></canvas></label>
     </div>
     <div class="pad-actions">
       <button type="button" id="writeClear">清除</button>
@@ -1230,11 +1237,11 @@
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       ctx.strokeStyle = "#1a1a1a";
       ctx.fillStyle = "#1a1a1a";
-      ctx.lineWidth = 16;
+      ctx.lineWidth = 34;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.arc(last.x, last.y, 6, 0, Math.PI * 2);
+      ctx.arc(last.x, last.y, 13, 0, Math.PI * 2);
       ctx.fill();
       e.preventDefault();
     });
