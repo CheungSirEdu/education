@@ -168,6 +168,14 @@
   }
   .write-pad h2 { margin: 0 0 6px; font-size: 26px; }
   .write-pad .ask { text-align: center; }
+  .write-msg:empty { display: none; }
+  .write-msg {
+    margin: 6px 0 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--hot);
+    text-align: center;
+  }
   .grids { display: flex; gap: 18px; justify-content: center; overflow: auto; min-height: 0; }
   .cell { flex: 1 1 0; min-width: 0; max-width: 480px; }
   .cell span { display: block; text-align: center; font-weight: 800; margin-bottom: 6px; }
@@ -658,11 +666,12 @@
 <div class="mask" id="writeBox" hidden>
   <div class="dialog write-pad" role="dialog" aria-modal="true" aria-labelledby="writeTitle">
     <h2 id="writeTitle">手寫答案</h2>
-    <p class="ask">在田字格寫兩個字。</p>
+    <p class="ask">在兩個格各寫一個字，請寫大一點。</p>
     <div class="grids">
       <label class="cell"><span>第一個字</span><canvas id="pad0" width="640" height="640"></canvas></label>
       <label class="cell"><span>第二個字</span><canvas id="pad1" width="640" height="640"></canvas></label>
     </div>
+    <p id="writeMsg" class="write-msg" aria-live="polite"></p>
     <div class="pad-actions">
       <button type="button" id="writeClear">清除</button>
       <button type="button" id="writeDone">完成</button>
@@ -1195,7 +1204,8 @@
     render();
   });
 
-  var WRITE_CHARS = ["寒", "冷", "清", "涼", "溫", "暖", "炎", "熱"];
+  var WRITE_WORDS = ["寒冷", "清涼", "溫暖", "炎熱"];
+  var WRITE_GRID = 64;
   var writeTemplates = null;
 
   function hideWriteBox() {
@@ -1276,7 +1286,7 @@
         r = data[i];
         g = data[i + 1];
         b = data[i + 2];
-        if (r < 70 && g < 70 && b < 70) {
+        if (data[i + 3] > 128 && r < 70 && g < 70 && b < 70) {
           n++;
           if (x < minX) minX = x;
           if (y < minY) minY = y;
@@ -1288,110 +1298,314 @@
     return { n: n, minX: minX, minY: minY, maxX: maxX, maxY: maxY, data: data, w: w, h: h };
   }
 
-  function gridFromCanvas(canvas) {
-    var size = 40;
+  function inkGrid(canvas) {
     var found = darkMask(canvas);
-    var mask = new Float32Array(size * size);
-    if (!found.n) return mask;
+    var mask = new Uint8Array(WRITE_GRID * WRITE_GRID);
+    var count = 0;
+    var minSide = Math.min(found.w, found.h) * 0.12;
+    if (found.n < 80) return { mask: mask, count: 0, side: 0, minSide: minSide };
     var bw = found.maxX - found.minX + 1;
     var bh = found.maxY - found.minY + 1;
     var side = Math.max(bw, bh);
     var ox = found.minX - Math.floor((side - bw) / 2);
     var oy = found.minY - Math.floor((side - bh) / 2);
-    var y, x, sy, sx, si, r, g, b;
-    for (y = 0; y < size; y++) {
-      for (x = 0; x < size; x++) {
-        sx = ox + Math.floor((x + 0.5) * side / size);
-        sy = oy + Math.floor((y + 0.5) * side / size);
-        if (sx < 0 || sy < 0 || sx >= found.w || sy >= found.h) continue;
-        si = (sy * found.w + sx) * 4;
-        r = found.data[si];
-        g = found.data[si + 1];
-        b = found.data[si + 2];
-        if (r < 70 && g < 70 && b < 70) mask[y * size + x] = 1;
-      }
-    }
-    var soft = new Float32Array(size * size);
-    for (y = 0; y < size; y++) {
-      for (x = 0; x < size; x++) {
-        var s = 0;
-        var dy, dx, yy, xx;
-        for (dy = -2; dy <= 2; dy++) {
-          for (dx = -2; dx <= 2; dx++) {
-            yy = y + dy;
-            xx = x + dx;
-            if (yy < 0 || xx < 0 || yy >= size || xx >= size) continue;
-            s += mask[yy * size + xx];
-          }
+    var span = WRITE_GRID - 8;
+    var y, x, i, gx, gy, gi;
+    for (y = 0; y < found.h; y++) {
+      for (x = 0; x < found.w; x++) {
+        i = (y * found.w + x) * 4;
+        if (found.data[i + 3] < 128 || found.data[i] >= 70 || found.data[i + 1] >= 70 || found.data[i + 2] >= 70) continue;
+        gx = 4 + Math.floor((x - ox) * span / side);
+        gy = 4 + Math.floor((y - oy) * span / side);
+        if (gx < 0 || gy < 0 || gx >= WRITE_GRID || gy >= WRITE_GRID) continue;
+        gi = gy * WRITE_GRID + gx;
+        if (!mask[gi]) {
+          mask[gi] = 1;
+          count++;
         }
-        soft[y * size + x] = s;
       }
     }
-    return soft;
+    return { mask: mask, count: count, side: side, minSide: minSide };
+  }
+
+  var WRITE_ALIASES = {
+    "寒": ["寒"],
+    "冷": ["冷"],
+    "清": ["清"],
+    "涼": ["涼", "凉"],
+    "溫": ["溫", "温"],
+    "暖": ["暖"],
+    "炎": ["炎"],
+    "熱": ["熱", "热"]
+  };
+  var WRITE_MIN = 0.55;
+
+  function countMask(mask) {
+    var n = 0;
+    var i;
+    for (i = 0; i < mask.length; i++) if (mask[i]) n++;
+    return n;
+  }
+
+  function distFromInk(mask) {
+    var N = WRITE_GRID;
+    var dist = new Int16Array(mask.length);
+    var q = new Int32Array(mask.length);
+    var qh = 0;
+    var qt = 0;
+    var i, y, x, k, ni, ny, nx;
+    for (i = 0; i < mask.length; i++) {
+      if (mask[i]) {
+        dist[i] = 0;
+        q[qt++] = i;
+      } else dist[i] = -1;
+    }
+    while (qh < qt) {
+      i = q[qh++];
+      y = (i / N) | 0;
+      x = i - y * N;
+      var nbs = [i - 1, i + 1, i - N, i + N, i - N - 1, i - N + 1, i + N - 1, i + N + 1];
+      for (k = 0; k < 8; k++) {
+        ni = nbs[k];
+        if (ni < 0 || ni >= mask.length) continue;
+        ny = (ni / N) | 0;
+        nx = ni - ny * N;
+        if (Math.abs(nx - x) > 1 || Math.abs(ny - y) > 1) continue;
+        if (dist[ni] >= 0) continue;
+        dist[ni] = dist[i] + 1;
+        q[qt++] = ni;
+      }
+    }
+    return dist;
+  }
+
+  function ridgeMask(mask) {
+    var depth = distFromInk(invertMask(mask));
+    var N = WRITE_GRID;
+    var out = new Uint8Array(mask.length);
+    var y, x, i, d;
+    function ridge(d0, a, b) {
+      return d0 >= a && d0 >= b && (d0 > a || d0 > b);
+    }
+    for (y = 1; y < N - 1; y++) {
+      for (x = 1; x < N - 1; x++) {
+        i = y * N + x;
+        d = depth[i];
+        if (d <= 0) continue;
+        if (ridge(d, depth[i - 1], depth[i + 1]) ||
+            ridge(d, depth[i - N], depth[i + N])) out[i] = 1;
+      }
+    }
+    return out;
+  }
+
+  function invertMask(mask) {
+    var out = new Uint8Array(mask.length);
+    var i;
+    for (i = 0; i < mask.length; i++) out[i] = mask[i] ? 0 : 1;
+    return out;
+  }
+
+  function zones(mask) {
+    var z = new Float32Array(16);
+    var N = WRITE_GRID;
+    var block = N / 4;
+    var y, x, i, acc = 0, norm = 0;
+    for (y = 0; y < N; y++) {
+      for (x = 0; x < N; x++) {
+        if (!mask[y * N + x]) continue;
+        z[((y / block) | 0) * 4 + ((x / block) | 0)]++;
+        acc++;
+      }
+    }
+    if (!acc) return z;
+    for (i = 0; i < 16; i++) norm += z[i] * z[i];
+    norm = Math.sqrt(norm) || 1;
+    for (i = 0; i < 16; i++) z[i] /= norm;
+    return z;
+  }
+
+  function zoneSim(a, b) {
+    var s = 0;
+    var i;
+    for (i = 0; i < 16; i++) s += a[i] * b[i];
+    return s;
+  }
+
+  function rotateMask(mask, deg) {
+    var rad = deg * Math.PI / 180;
+    var c = Math.cos(rad);
+    var s = Math.sin(rad);
+    var out = new Uint8Array(mask.length);
+    var cx = (WRITE_GRID - 1) / 2;
+    var y, x, sx, sy, ix, iy;
+    for (y = 0; y < WRITE_GRID; y++) {
+      for (x = 0; x < WRITE_GRID; x++) {
+        sx = c * (x - cx) + s * (y - cx) + cx;
+        sy = -s * (x - cx) + c * (y - cx) + cx;
+        ix = Math.round(sx);
+        iy = Math.round(sy);
+        if (ix < 0 || iy < 0 || ix >= WRITE_GRID || iy >= WRITE_GRID) continue;
+        if (mask[iy * WRITE_GRID + ix]) out[y * WRITE_GRID + x] = 1;
+      }
+    }
+    return out;
+  }
+
+  function scaleMask(mask, factor) {
+    var out = new Uint8Array(mask.length);
+    var cx = (WRITE_GRID - 1) / 2;
+    var y, x, sx, sy, ix, iy;
+    for (y = 0; y < WRITE_GRID; y++) {
+      for (x = 0; x < WRITE_GRID; x++) {
+        sx = (x - cx) / factor + cx;
+        sy = (y - cx) / factor + cx;
+        ix = Math.round(sx);
+        iy = Math.round(sy);
+        if (ix < 0 || iy < 0 || ix >= WRITE_GRID || iy >= WRITE_GRID) continue;
+        if (mask[iy * WRITE_GRID + ix]) out[y * WRITE_GRID + x] = 1;
+      }
+    }
+    return out;
   }
 
   function ensureTemplates() {
     if (writeTemplates) return;
-    writeTemplates = [];
+    var byChar = {};
     var fonts = [
-      "400 180px KaiTi, STKaiti, BiauKai, Kaiti TC, 標楷體, serif",
-      "700 180px PingFang HK, Heiti TC, Noto Sans TC, sans-serif"
+      "400 250px KaiTi, STKaiti, 'Kaiti SC', '楷体', serif",
+      "400 250px 'Songti TC', 'Songti SC', STSong, serif",
+      "700 236px 'PingFang HK', 'PingFang SC', 'Heiti TC', sans-serif",
+      "400 250px SimHei, STHeiti, 'Heiti SC', sans-serif"
     ];
     var holder = document.createElement("canvas");
-    holder.width = 300;
-    holder.height = 300;
+    holder.width = 420;
+    holder.height = 420;
     var ctx = holder.getContext("2d");
-    WRITE_CHARS.forEach(function (ch) {
-      fonts.forEach(function (font) {
-        ctx.clearRect(0, 0, 300, 300);
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, 300, 300);
-        ctx.fillStyle = "#111";
-        ctx.font = font;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(ch, 150, 158);
-        writeTemplates.push({ ch: ch, grid: gridFromCanvas(holder) });
+    Object.keys(WRITE_ALIASES).forEach(function (ch) {
+      byChar[ch] = [];
+      WRITE_ALIASES[ch].forEach(function (glyph) {
+        fonts.forEach(function (font) {
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, 420, 420);
+          ctx.fillStyle = "#111";
+          ctx.font = font;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(glyph, 210, 216);
+          var grid = inkGrid(holder);
+          if (grid.count < 20) return;
+          var skel = ridgeMask(grid.mask);
+          var skelCount = countMask(skel);
+          if (skelCount < 12) {
+            skel = grid.mask;
+            skelCount = grid.count;
+          }
+          byChar[ch].push({
+            skel: skel,
+            skelCount: skelCount,
+            skelDist: distFromInk(skel),
+            zone: zones(skel)
+          });
+        });
       });
     });
+    writeTemplates = byChar;
   }
 
-  function cosine(a, b) {
-    var dot = 0;
-    var na = 0;
-    var nb = 0;
-    var i;
-    for (i = 0; i < a.length; i++) {
-      dot += a[i] * b[i];
-      na += a[i] * a[i];
-      nb += b[i] * b[i];
-    }
-    if (!na || !nb) return 0;
-    return dot / Math.sqrt(na * nb);
-  }
-
-  function readChar(canvas) {
-    var ink = darkMask(canvas);
-    if (ink.n < 80) return "";
-    ensureTemplates();
-    var grid = gridFromCanvas(canvas);
-    var best = "";
-    var score = 0;
-    writeTemplates.forEach(function (t) {
-      var s = cosine(grid, t.grid);
-      if (s > score) {
-        score = s;
-        best = t.ch;
+  function scoreChars(mask) {
+    var angles = [0, -14, 14, -24, 24];
+    var scales = [1, 0.9, 1.08];
+    var best = {};
+    var ai, si, deg, factor, shaped, userDist, userZone, userIdx, i, ch, list, ti, tmpl, acc, recall, pacc, precision, zone, f1, score, k;
+    for (ai = 0; ai < angles.length; ai++) {
+      deg = angles[ai];
+      for (si = 0; si < scales.length; si++) {
+        factor = scales[si];
+        shaped = mask;
+        if (factor !== 1) shaped = scaleMask(shaped, factor);
+        if (deg) shaped = rotateMask(shaped, deg);
+        if (countMask(shaped) < 8) continue;
+        userDist = distFromInk(shaped);
+        userZone = zones(shaped);
+        userIdx = [];
+        for (i = 0; i < shaped.length; i++) if (shaped[i]) userIdx.push(i);
+        for (ch in writeTemplates) {
+          if (!Object.prototype.hasOwnProperty.call(writeTemplates, ch)) continue;
+          list = writeTemplates[ch];
+          for (ti = 0; ti < list.length; ti++) {
+            tmpl = list[ti];
+            acc = 0;
+            for (k = 0; k < tmpl.skel.length; k++) {
+              if (tmpl.skel[k]) acc += Math.exp(-userDist[k] / 4.2);
+            }
+            recall = tmpl.skelCount ? acc / tmpl.skelCount : 0;
+            pacc = 0;
+            for (k = 0; k < userIdx.length; k++) pacc += Math.exp(-tmpl.skelDist[userIdx[k]] / 4.2);
+            precision = userIdx.length ? pacc / userIdx.length : 0;
+            zone = zoneSim(userZone, tmpl.zone);
+            f1 = recall + precision === 0 ? 0 : (2 * recall * precision / (recall + precision));
+            score = 0.9 * f1 + 0.1 * zone;
+            if (!best[ch] || score > best[ch].score) {
+              best[ch] = { score: score, recall: recall, precision: precision, zone: zone };
+            }
+          }
+        }
       }
-    });
-    if (score < 0.72) return "";
+    }
     return best;
+  }
+
+  function matchPads(padA, padB) {
+    var a = inkGrid(padA);
+    var b = inkGrid(padB);
+    var empty = a.count < 18 || b.count < 18 || a.side < a.minSide || b.side < b.minSide;
+    if (empty) return { word: "", best: "", score: 0, second: 0, rows: [], empty: true };
+    ensureTemplates();
+    var left = scoreChars(a.mask);
+    var right = scoreChars(b.mask);
+    var best = "";
+    var bestScore = 0;
+    var second = 0;
+    var rows = [];
+    WRITE_WORDS.forEach(function (word) {
+      var L = left[word.charAt(0)] || { score: 0, recall: 0 };
+      var R = right[word.charAt(1)] || { score: 0, recall: 0 };
+      var score = (L.score + R.score) / 2;
+      rows.push({
+        word: word,
+        score: Math.round(score * 1000) / 1000,
+        L: Math.round(L.score * 1000) / 1000,
+        R: Math.round(R.score * 1000) / 1000,
+        Lr: Math.round(L.recall * 1000) / 1000,
+        Rr: Math.round(R.recall * 1000) / 1000
+      });
+      if (score > bestScore) {
+        second = bestScore;
+        bestScore = score;
+        best = word;
+      } else if (score > second) second = score;
+    });
+    return {
+      word: bestScore < WRITE_MIN ? "" : best,
+      best: best,
+      score: Math.round(bestScore * 1000) / 1000,
+      second: Math.round(second * 1000) / 1000,
+      rows: rows,
+      empty: false
+    };
+  }
+
+  function readWord(padA, padB) {
+    return matchPads(padA, padB).word;
   }
 
   function openWrite() {
     paintGrid(document.getElementById("pad0"));
     paintGrid(document.getElementById("pad1"));
+    document.getElementById("writeMsg").textContent = "";
     document.getElementById("writeBox").hidden = false;
+    ensureTemplates();
   }
 
   bindPad(document.getElementById("pad0"));
@@ -1400,21 +1614,22 @@
   document.getElementById("writeClear").addEventListener("click", function () {
     paintGrid(document.getElementById("pad0"));
     paintGrid(document.getElementById("pad1"));
+    document.getElementById("writeMsg").textContent = "";
   });
   document.getElementById("writeClose").addEventListener("click", hideWriteBox);
   document.getElementById("writeBox").addEventListener("click", function (e) {
     if (e.target.id === "writeBox") hideWriteBox();
   });
   document.getElementById("writeDone").addEventListener("click", function () {
-    var a = readChar(document.getElementById("pad0"));
-    var b = readChar(document.getElementById("pad1"));
-    if (!a || !b) {
-      setJudge("認不到，請把兩個字寫大一點、寫清楚，然後再按完成。", "bad");
+    var word = readWord(document.getElementById("pad0"), document.getElementById("pad1"));
+    if (!word) {
+      document.getElementById("writeMsg").textContent = "認不到。請在兩個格各寫一個字，寫大一點，然後再按完成。";
       return;
     }
+    document.getElementById("writeMsg").textContent = "";
     hideWriteBox();
-    document.getElementById("word").value = a + b;
-    checkWord(a + b);
+    document.getElementById("word").value = word;
+    checkWord(word);
   });
 
   render();
