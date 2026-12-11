@@ -28,9 +28,19 @@
     color: var(--ink);
     overflow: hidden;
     overscroll-behavior: none;
+    user-select: text;
+    -webkit-user-select: text;
+    -webkit-touch-callout: default;
+    -webkit-text-size-adjust: 100%;
+  }
+  button, canvas, img {
     user-select: none;
     -webkit-user-select: none;
-    -webkit-text-size-adjust: 100%;
+    -webkit-touch-callout: none;
+  }
+  input, textarea, select, p, h1, label, span, div {
+    user-select: text;
+    -webkit-user-select: text;
   }
   button { font-family: inherit; cursor: pointer; }
   button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
