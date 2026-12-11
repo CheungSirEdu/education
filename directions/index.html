@@ -157,13 +157,15 @@
     text-align: center;
   }
   .hero-card img {
-    width: min(100%, 480px);
-    height: min(34vh, 280px);
+    width: min(100%, 440px);
+    height: auto;
+    aspect-ratio: 16 / 9;
     object-fit: cover;
     object-position: center;
     border-radius: 14px;
     display: block;
     margin: 0 auto 8px;
+    background: #2f7a38;
   }
   .hero-card h1 {
     margin: 0;
@@ -353,8 +355,9 @@
     }
     #gate .sheet { margin-top: 0; }
     #gate .hero-card img, #menu .hero-card img {
-      width: 100%;
-      height: min(46vh, 220px);
+      width: min(100%, calc(42vh * 16 / 9));
+      max-height: 42vh;
+      height: auto;
     }
     #classSelect, #studentNo, #gateGo, #teacherLink, #teacherPin, #teacherGo, #teacherRefresh { min-height: 44px; font-size: 16px; }
   }
@@ -363,7 +366,7 @@
 <body>
   <div id="gate">
     <div class="hero-card">
-      <img src="assets/board.png" alt="遊戲畫面" draggable="false">
+      <img src="assets/cover.png" alt="遊戲畫面" draggable="false">
       <h1>八個主要方向</h1>
       <p class="sub">四年級數學　第17課</p>
     </div>
@@ -413,7 +416,7 @@
 
   <div id="menu" hidden>
     <div class="hero-card">
-      <img src="assets/board.png" alt="遊戲畫面" draggable="false">
+      <img src="assets/cover.png" alt="遊戲畫面" draggable="false">
       <h1>八個主要方向</h1>
       <p class="sub">四年級數學　第17課</p>
     </div>
