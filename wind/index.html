@@ -8,6 +8,7 @@
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; }
   body {
     font-family: "PingFang HK", "PingFang TC", "Heiti TC", "Noto Sans TC", sans-serif;
@@ -171,10 +172,24 @@
     text-align: center;
   }
   .write-pad h2 { margin: 0 0 4px; font-size: 22px; }
-  .write-pad p { margin: 0 0 8px; font-weight: 700; }
-  .write-grids { display: flex; gap: 12px; justify-content: center; }
-  .write-cell { flex: 1 1 0; min-width: 0; max-width: 240px; display: flex; flex-direction: column; }
-  .write-cell span { display: block; font-weight: 800; margin-bottom: 6px; }
+  .write-preview {
+    min-height: 42px;
+    margin: 0 0 4px;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 6px;
+  }
+  .write-lead { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+  .write-cells { display: flex; gap: 12px; justify-content: center; }
+  .write-cell { flex: 1 1 0; min-width: 0; max-width: 240px; display: flex; flex-direction: column; gap: 6px; }
+  .write-got {
+    min-height: 40px;
+    text-align: center;
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 40px;
+  }
+  .write-got.empty { font-size: 16px; font-weight: 700; color: #7f93a3; }
   .write-cell canvas {
     width: 100%;
     aspect-ratio: 1;
@@ -257,10 +272,12 @@
     .choice { min-height: 48px; font-size: 20px; border-radius: 12px; }
     .modes button, .next, .full { min-height: 44px; }
     header { padding-right: 104px; }
-    .write-cell { max-width: 104px; }
+    .write-cell { max-width: 88px; }
     .write-clear, .write-actions button { min-height: 44px; }
-    .write-pad h2 { font-size: 18px; }
+    .write-pad h2 { font-size: 18px; margin-bottom: 0; }
     .write-pad { padding: 8px; }
+    .write-preview, .write-got { font-size: 22px; min-height: 26px; line-height: 26px; }
+    .write-lead { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .choice.miss { animation: none; }
@@ -309,16 +326,17 @@
 <div class="write-back" id="writeBox" hidden>
   <div class="write-pad" role="dialog" aria-modal="true" aria-labelledby="writeTitle">
     <h2 id="writeTitle">手寫答案</h2>
-    <p>在田字格寫兩個字。</p>
-    <div class="write-grids">
+    <p class="write-preview" id="writePreview" aria-live="polite">＿＿</p>
+    <p class="write-lead">每個格寫一個字。寫的時候會顯示認到的字。寫錯了，按該格下面的清除。</p>
+    <div class="write-cells">
       <div class="write-cell">
-        <span>第一個字</span>
-        <canvas id="pad0" width="300" height="300"></canvas>
+        <canvas id="pad0" width="300" height="300" aria-label="第一個字"></canvas>
+        <div class="write-got empty" id="got0">第一字</div>
         <button type="button" class="write-clear" id="pad0Clear" aria-label="清除第一個字">清除</button>
       </div>
       <div class="write-cell">
-        <span>第二個字</span>
-        <canvas id="pad1" width="300" height="300"></canvas>
+        <canvas id="pad1" width="300" height="300" aria-label="第二個字"></canvas>
+        <div class="write-got empty" id="got1">第二字</div>
         <button type="button" class="write-clear" id="pad1Clear" aria-label="清除第二個字">清除</button>
       </div>
     </div>
@@ -564,7 +582,7 @@ function enterLook() {
   quizToken += 1;
   stopMic();
   document.body.classList.remove("quiz");
-  document.getElementById("writeBox").hidden = true;
+  closeWrite();
   modeLook.setAttribute("aria-selected", "true");
   modeQuiz.setAttribute("aria-selected", "false");
   scoreEl.hidden = true;
@@ -589,6 +607,7 @@ function newQuestion() {
   quizAnswer = next;
   quizLocked = false;
   stopMic();
+  closeWrite();
   answerText.value = "";
   setAnswerEnabled(true);
   shown = next;
@@ -713,14 +732,28 @@ answerForm.addEventListener("submit", (e) => {
 micBtn.addEventListener("click", startMic);
 const WRITE_CHARS = ["輕", "微", "和", "緩", "強", "風", "暴", "暖"];
 let writeTemplates = null;
-function paintWriteGrid(canvas) {
+const writeCells = [0, 1].map((i) => ({
+  canvas: document.getElementById(i === 0 ? "pad0" : "pad1"),
+  got: document.getElementById(i === 0 ? "got0" : "got1"),
+  ch: "",
+  strokes: [],
+  current: null,
+  drawing: false,
+  timer: 0,
+  token: 0
+}));
+function drawWriteCell(i) {
+  const cell = writeCells[i];
+  const canvas = cell.canvas;
   const ctx = canvas.getContext("2d");
   const w = canvas.width;
   const h = canvas.height;
+  const rect = canvas.getBoundingClientRect();
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = "#d7e3ee";
   ctx.lineWidth = 2;
+  ctx.setLineDash([]);
   ctx.strokeRect(10, 10, w - 20, h - 20);
   ctx.beginPath();
   ctx.moveTo(w / 2, 12);
@@ -728,44 +761,68 @@ function paintWriteGrid(canvas) {
   ctx.moveTo(12, h / 2);
   ctx.lineTo(w - 12, h / 2);
   ctx.stroke();
-}
-function bindWritePad(canvas) {
-  const ctx = canvas.getContext("2d");
-  let drawing = false;
-  let last = null;
-  const point = (e) => {
-    const r = canvas.getBoundingClientRect();
-    return {
-      x: (e.clientX - r.left) * canvas.width / r.width,
-      y: (e.clientY - r.top) * canvas.height / r.height
-    };
-  };
-  canvas.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    drawing = true;
-    last = point(e);
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-    ctx.strokeStyle = "#1a1a1a";
-    ctx.fillStyle = "#1a1a1a";
-    ctx.lineWidth = 16;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+  if (rect.width < 2) return;
+  const sx = w / rect.width;
+  const sy = h / rect.height;
+  ctx.lineWidth = 22;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#1a1a1a";
+  const ink = cell.current ? cell.strokes.concat([cell.current]) : cell.strokes;
+  ink.forEach((stroke) => {
+    if (!stroke.length) return;
     ctx.beginPath();
-    ctx.arc(last.x, last.y, 6, 0, Math.PI * 2);
-    ctx.fill();
-    e.preventDefault();
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!drawing) return;
-    const p = point(e);
-    ctx.beginPath();
-    ctx.moveTo(last.x, last.y);
-    ctx.lineTo(p.x, p.y);
+    ctx.moveTo(stroke[0][0] * sx, stroke[0][1] * sy);
+    if (stroke.length === 1) ctx.lineTo(stroke[0][0] * sx + 0.6, stroke[0][1] * sy + 0.6);
+    else stroke.slice(1).forEach((p) => ctx.lineTo(p[0] * sx, p[1] * sy));
     ctx.stroke();
-    last = p;
-    e.preventDefault();
   });
-  const stop = () => { drawing = false; };
+}
+function paintCellChar(i) {
+  const cell = writeCells[i];
+  cell.got.textContent = cell.ch || (i === 0 ? "第一字" : "第二字");
+  cell.got.classList.toggle("empty", !cell.ch);
+  document.getElementById("writePreview").textContent = writeCells.map((item) => item.ch || "＿").join("");
+}
+function writePoint(canvas, event) {
+  const rect = canvas.getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+}
+function bindWriteCell(i) {
+  const cell = writeCells[i];
+  const canvas = cell.canvas;
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    try { canvas.setPointerCapture(event.pointerId); } catch (err) {}
+    clearTimeout(cell.timer);
+    cell.token += 1;
+    cell.drawing = true;
+    cell.current = [writePoint(canvas, event)];
+    drawWriteCell(i);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!cell.drawing) return;
+    event.preventDefault();
+    const extra = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+    (extra.length ? extra : [event]).forEach((item) => cell.current.push(writePoint(canvas, item)));
+    drawWriteCell(i);
+  });
+  const stop = (event) => {
+    if (!cell.drawing) return;
+    if (event) event.preventDefault();
+    const stroke = cell.current || [];
+    cell.drawing = false;
+    cell.current = null;
+    let len = 0;
+    for (let k = 1; k < stroke.length; k++) len += Math.hypot(stroke[k][0] - stroke[k - 1][0], stroke[k][1] - stroke[k - 1][1]);
+    if (len >= 4 || stroke.length === 1) {
+      cell.strokes.push(stroke.length === 1 ? [stroke[0], [stroke[0][0] + 1, stroke[0][1] + 1]] : stroke);
+    }
+    drawWriteCell(i);
+    clearTimeout(cell.timer);
+    if (cell.strokes.length) cell.timer = setTimeout(() => { recognizeWriteCell(i); }, 380);
+  };
   canvas.addEventListener("pointerup", stop);
   canvas.addEventListener("pointercancel", stop);
 }
@@ -953,38 +1010,150 @@ function readWriteChar(canvas) {
   if (ranked.score >= 0.76 && gap >= 0.03) return ranked.best;
   return "";
 }
+async function googleOneChar(canvas, strokes) {
+  if (!strokes.length) return "";
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    const width = Math.max(1, Math.round(canvas.clientWidth));
+    const height = Math.max(1, Math.round(canvas.clientHeight));
+    const ink = strokes.map((stroke) => {
+      const xs = [];
+      const ys = [];
+      const ts = [];
+      stroke.forEach((p, i) => {
+        xs.push(Math.round(p[0]));
+        ys.push(Math.round(p[1]));
+        ts.push(i * 20);
+      });
+      if (xs.length === 1) {
+        xs.push(xs[0] + 1);
+        ys.push(ys[0] + 1);
+        ts.push(20);
+      }
+      return [xs, ys, ts];
+    });
+    const res = await fetch("https://inputtools.google.com/request?itc=zh-hant-t-i0-handwrit&app=translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        options: "enable_pre_space",
+        requests: [{ writing_guide: { writing_area_width: width, writing_area_height: height }, ink, language: "zh_TW" }]
+      }),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    const data = await res.json();
+    const list = data && data[1] && data[1][0] && data[1][0][1] || [];
+    const trad = { "轻": "輕", "缓": "緩", "强": "強", "风": "風" };
+    const chars = list.map((ch) => trad[ch] || ch);
+    return chars.find((ch) => WRITE_CHARS.indexOf(ch) !== -1) || "";
+  } catch (err) {
+    return "";
+  }
+}
+async function recognizeWriteCell(i) {
+  const cell = writeCells[i];
+  const box = document.getElementById("writeBox");
+  if (!cell || box.hidden) return;
+  const token = cell.token;
+  if (!cell.strokes.length) {
+    cell.ch = "";
+    paintCellChar(i);
+    return;
+  }
+  const local = readWriteChar(cell.canvas);
+  if (box.hidden || cell.token !== token) return;
+  if (local) {
+    cell.ch = local;
+    paintCellChar(i);
+    document.getElementById("writeNote").textContent = "";
+  }
+  const snapshot = cell.strokes.map((stroke) => stroke.map((p) => [p[0], p[1]]));
+  const google = await googleOneChar(cell.canvas, snapshot);
+  if (box.hidden || cell.token !== token) return;
+  if (google) {
+    cell.ch = google;
+    paintCellChar(i);
+    document.getElementById("writeNote").textContent = "";
+    return;
+  }
+  if (!local) {
+    cell.ch = "";
+    paintCellChar(i);
+    document.getElementById("writeNote").textContent = "這一格還未認出，可以再寫一筆，或按下面的清除重寫。";
+  }
+}
+function resetWriteCell(i) {
+  const cell = writeCells[i];
+  clearTimeout(cell.timer);
+  cell.token += 1;
+  cell.ch = "";
+  cell.strokes = [];
+  cell.current = null;
+  cell.drawing = false;
+  paintCellChar(i);
+  drawWriteCell(i);
+}
+function closeWrite() {
+  writeCells.forEach((cell) => {
+    clearTimeout(cell.timer);
+    cell.token += 1;
+    cell.drawing = false;
+    cell.current = null;
+  });
+  document.getElementById("writeBox").hidden = true;
+}
 function openWrite() {
   if (mode !== "quiz" || quizLocked) return;
-  paintWriteGrid(document.getElementById("pad0"));
-  paintWriteGrid(document.getElementById("pad1"));
-  document.getElementById("writeNote").textContent = "";
   stopMic();
+  document.getElementById("writeNote").textContent = "";
   document.getElementById("writeBox").hidden = false;
+  writeCells.forEach((_, i) => resetWriteCell(i));
+  requestAnimationFrame(() => writeCells.forEach((_, i) => drawWriteCell(i)));
 }
 handBtn.addEventListener("click", openWrite);
-bindWritePad(document.getElementById("pad0"));
-bindWritePad(document.getElementById("pad1"));
-function clearWritePad(id) {
-  paintWriteGrid(document.getElementById(id));
+bindWriteCell(0);
+bindWriteCell(1);
+document.getElementById("pad0Clear").addEventListener("click", () => {
+  resetWriteCell(0);
   document.getElementById("writeNote").textContent = "";
-}
-document.getElementById("pad0Clear").addEventListener("click", () => clearWritePad("pad0"));
-document.getElementById("pad1Clear").addEventListener("click", () => clearWritePad("pad1"));
-document.getElementById("writeClose").addEventListener("click", () => {
-  document.getElementById("writeBox").hidden = true;
 });
+document.getElementById("pad1Clear").addEventListener("click", () => {
+  resetWriteCell(1);
+  document.getElementById("writeNote").textContent = "";
+});
+document.getElementById("writeClose").addEventListener("click", closeWrite);
 document.getElementById("writeBox").addEventListener("click", (e) => {
-  if (e.target.id === "writeBox") document.getElementById("writeBox").hidden = true;
+  if (e.target.id === "writeBox") closeWrite();
 });
-document.getElementById("writeDone").addEventListener("click", () => {
-  const a = readWriteChar(document.getElementById("pad0"));
-  const b = readWriteChar(document.getElementById("pad1"));
+document.getElementById("writeDone").addEventListener("click", async () => {
+  for (let i = 0; i < writeCells.length; i++) {
+    const cell = writeCells[i];
+    clearTimeout(cell.timer);
+    cell.token += 1;
+    if (!cell.strokes.length) {
+      cell.ch = "";
+      continue;
+    }
+    const local = readWriteChar(cell.canvas);
+    if (local) cell.ch = local;
+    if (!cell.ch) {
+      const token = cell.token;
+      const google = await googleOneChar(cell.canvas, cell.strokes.map((stroke) => stroke.map((p) => [p[0], p[1]])));
+      if (cell.token !== token) return;
+      if (google) cell.ch = google;
+    }
+    paintCellChar(i);
+  }
+  const a = writeCells[0].ch;
+  const b = writeCells[1].ch;
   if (!a || !b) {
     const which = !a && !b ? "這兩個字" : (!a ? "第一個字" : "第二個字");
     document.getElementById("writeNote").textContent = "認不到" + which + "。可以只清除那一格，再寫大一點。";
     return;
   }
-  document.getElementById("writeBox").hidden = true;
+  closeWrite();
   answerText.value = a + b;
   answerWith(a + b);
 });
