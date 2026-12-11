@@ -163,7 +163,7 @@
     color: #fff;
     font-size: 18px;
   }
-  .ask-reveal, .ask-hand {
+  .ask-reveal {
     background: #fff;
     color: var(--sea);
   }
@@ -547,7 +547,6 @@
             <button type="button" id="rainMic" aria-pressed="false">語音</button>
           </div>
         </div>
-        <button type="button" class="ask-go ask-hand" id="handBtn">手寫</button>
         <button type="button" class="ask-go" id="askGo">確定</button>
         <button type="button" class="ask-go ask-reveal" id="askReveal" hidden>正確答案</button>
       </div>
@@ -2637,7 +2636,6 @@ function finishWrite() {
   writeSlots[writeField] = writeCells.map(cell => cell.ch);
   $("#writeBox").hidden = true;
 }
-$("#handBtn").addEventListener("click", () => openWrite("sky"));
 $("#writeSky").addEventListener("click", () => showWriteField("sky"));
 $("#writeRain").addEventListener("click", () => showWriteField("rain"));
 $("#writeDone").addEventListener("click", finishWrite);
