@@ -1017,11 +1017,12 @@
 
   function compassHint() {
     var tilted = state.level.northTurns % 2 === 1;
-    var line = state.level.where === "body"
-      ? (tilted ? "看小志身上的十字，紅色一端是北，今次指向角落。" : "看小志身上的十字，紅色一端是北。斜向是牆。")
-      : "看右上角的十字，紅色一端是北，今次指向角落。";
-    if (state.level.extra && state.level.extra.length) line += "橙色的磚擋住近路，要繞路。";
-    return line;
+    if (state.level.where === "body") {
+      return tilted
+        ? "看小志身上的十字，紅色一端是北。"
+        : "看小志身上的十字，紅色一端是北。斜向是牆。";
+    }
+    return "看右上角的十字，紅色一端是北。";
   }
 
   function showChances() {
