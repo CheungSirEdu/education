@@ -1106,7 +1106,10 @@
       if (!s) return renderHome();
       const area = areaById(s.area);
       const parent = s.parent ? folderById(s.parent) : null;
-      const children = orderedFolders(id);
+      const children = orderedList(
+        FOLDERS.filter(f => f.parent === id),
+        (layout.folders && layout.folders[id]) || []
+      ).map(f => withLabel("folders", f));
       const items = orderedItems(id);
       document.title = toPlainLines(s.title) + "　張老師教學資源";
       const back = `
