@@ -34,7 +34,7 @@
   }
   button { font-family: inherit; cursor: pointer; }
   button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-  #gate, #menu, #play {
+  #gate, #menu, #play, #teacher {
     height: 100dvh;
     max-width: 100%;
     padding:
@@ -43,7 +43,7 @@
       max(12px, env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left));
   }
-  #gate, #menu { max-width: 720px; margin: 0 auto; overflow: auto; }
+  #gate, #menu, #teacher { max-width: 720px; margin: 0 auto; overflow: auto; }
   .gate-fields { display: grid; gap: 8px; margin-top: 4px; }
   .gate-fields label { font-weight: 800; color: var(--accent); font-size: 16px; }
   #classSelect, #studentNo, #gateGo {
@@ -63,7 +63,69 @@
     user-select: text;
     -webkit-user-select: text;
   }
-  #gateGo { background: var(--accent); color: #fff; }
+  #gateGo, #teacherGo, #teacherRefresh { background: var(--accent); color: #fff; }
+  #teacherGo, #teacherRefresh {
+    width: 100%;
+    min-height: 52px;
+    border: 0;
+    border-radius: 14px;
+    font-size: 20px;
+    font-weight: 800;
+    touch-action: manipulation;
+  }
+  #teacherLink {
+    width: 100%;
+    min-height: 52px;
+    border: 0;
+    border-radius: 14px;
+    background: #e8eef5;
+    color: var(--accent);
+    font-size: 18px;
+    font-weight: 800;
+    touch-action: manipulation;
+  }
+  #teacherPin {
+    width: 100%;
+    min-height: 52px;
+    border: 0;
+    border-radius: 14px;
+    font-size: 20px;
+    font-weight: 800;
+    background: #fff;
+    color: var(--accent);
+    padding: 0 12px;
+    box-shadow: 0 2px 0 #d5e0ea;
+    user-select: text;
+    -webkit-user-select: text;
+    touch-action: manipulation;
+  }
+  .class-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .class-tabs button {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: #e8eef5;
+    color: var(--accent);
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .class-tabs button.on { background: var(--accent); color: #fff; }
+  .score-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-top: 8px;
+    box-shadow: 0 2px 0 #d5e0ea;
+  }
+  .score-card .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .score-card .who-line { font-size: 18px; font-weight: 800; }
+  .score-card .mark { font-size: 22px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+  .score-card .sub { margin-top: 2px; color: var(--muted); font-weight: 700; font-size: 15px; }
+  .score-card .miss { color: var(--muted); font-weight: 800; }
+  .stage-line { font-size: 15px; font-weight: 700; padding: 6px 0 0; border-top: 1px solid var(--line); margin-top: 6px; }
+  #teacherList { margin-bottom: 10px; }
+  #teacherStatus { min-height: 1.4em; margin: 0 0 8px; font-weight: 800; color: var(--accent); }
   .gate-msg { min-height: 1.4em; color: var(--bad); font-weight: 800; }
   .who { margin: 8px 0 0; color: var(--accent); font-weight: 800; }
   button.change {
@@ -231,7 +293,7 @@
   #go { background: var(--accent); color: #fff; }
   #go:disabled, #dirSelect:disabled { opacity: .45; }
   #done { display: grid; gap: 8px; }
-  #done[hidden], #askbox[hidden], #gate[hidden], #menu[hidden], #play[hidden] { display: none !important; }
+  #done[hidden], #askbox[hidden], #gate[hidden], #menu[hidden], #play[hidden], #teacher[hidden], #teacherLock[hidden], #teacherBoard[hidden] { display: none !important; }
   #log, #testout {
     position: absolute;
     width: 1px;
@@ -267,9 +329,17 @@
     header.bar p { display: none; }
     #question { font-size: 16px; min-height: 0; margin-bottom: 4px; }
     #dirSelect, #go { min-height: 44px; font-size: 16px; border-radius: 10px; }
-    #menu, #gate { padding-top: 8px; }
+    #menu, #gate, #teacher { padding-top: 8px; }
+    #gate {
+      max-width: 100%;
+      display: grid;
+      grid-template-columns: minmax(160px, 0.8fr) minmax(0, 1.2fr);
+      gap: 8px;
+      align-content: start;
+    }
+    #gate .sheet { margin-top: 0; }
     #gate .hero-card img { height: 64px; }
-    #classSelect, #studentNo, #gateGo { min-height: 44px; font-size: 16px; }
+    #classSelect, #studentNo, #gateGo, #teacherLink, #teacherPin, #teacherGo, #teacherRefresh { min-height: 44px; font-size: 16px; }
   }
 </style>
 </head>
@@ -294,7 +364,33 @@
         <input id="studentNo" type="text" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="done" placeholder="例如 12" aria-label="學號">
         <p id="gateMsg" class="gate-msg"></p>
         <button type="button" id="gateGo">開始</button>
+        <button type="button" id="teacherLink">老師後台</button>
       </div>
+    </div>
+  </div>
+
+  <div id="teacher" hidden>
+    <div class="hero-card">
+      <h1>老師後台</h1>
+      <p class="sub">八個主要方向　三班分數</p>
+    </div>
+    <div class="sheet" id="teacherLock">
+      <p>請輸入老師密碼。</p>
+      <div class="gate-fields">
+        <label for="teacherPin">密碼</label>
+        <input id="teacherPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" enterkeyhint="done" aria-label="老師密碼">
+        <p id="teacherMsg" class="gate-msg"></p>
+        <button type="button" id="teacherGo">進入</button>
+        <button type="button" class="change" id="teacherBack">返回</button>
+      </div>
+    </div>
+    <div class="sheet" id="teacherBoard" hidden>
+      <p>每小關食到心心得 1 分，滿分 15 分。次數是按「行」的次數。再玩同一小關，會保留最高分，以及食到心心時用得最少的次數。</p>
+      <div class="class-tabs" id="teacherTabs"></div>
+      <p id="teacherStatus"></p>
+      <div id="teacherList"></div>
+      <button type="button" id="teacherRefresh">重新整理</button>
+      <button type="button" class="change" id="teacherLeave">返回</button>
     </div>
   </div>
 
@@ -414,6 +510,7 @@
   var gateEl = document.getElementById("gate");
   var menuEl = document.getElementById("menu");
   var playEl = document.getElementById("play");
+  var teacherEl = document.getElementById("teacher");
   var dirSelect = document.getElementById("dirSelect");
   var goBtn = document.getElementById("go");
   var audioCtx = null;
@@ -427,6 +524,8 @@
     exp: null,
     view: null,
     chances: 5,
+    moves: 0,
+    reported: false,
     chapter: null,
     stageIndex: 0,
     lastTurns: -1,
@@ -945,6 +1044,7 @@
 
   function spendChance() {
     state.chances -= 1;
+    state.moves = (state.moves || 0) + 1;
     showChances();
   }
 
@@ -1008,6 +1108,7 @@
     document.getElementById("done").hidden = false;
     showChances();
     state.mode = "done";
+    reportStage(true);
   }
 
   function showFail() {
@@ -1022,6 +1123,7 @@
     document.getElementById("done").hidden = false;
     showChances();
     state.mode = "done";
+    reportStage(false);
   }
 
   function initLevel(id, shot, stageIndex) {
@@ -1034,6 +1136,8 @@
     state.level = level;
     state.view = computeView();
     state.chances = level.chances;
+    state.moves = 0;
+    state.reported = false;
     state.won = false;
     state.expr = "normal";
     state.holdShot = false;
@@ -1694,6 +1798,7 @@
 
   function openLevel(id, stageIndex) {
     menuEl.hidden = true;
+    teacherEl.hidden = true;
     playEl.hidden = false;
     state.screen = "play";
     requestAnimationFrame(function () {
@@ -1740,6 +1845,7 @@
     gateEl.hidden = false;
     menuEl.hidden = true;
     playEl.hidden = true;
+    teacherEl.hidden = true;
     state.screen = "gate";
     var who = readWho();
     if (who) {
@@ -1765,6 +1871,7 @@
     gateMsg.textContent = "";
     showWho(who);
     gateEl.hidden = true;
+    teacherEl.hidden = true;
     menuEl.hidden = false;
     state.screen = "menu";
   }
@@ -1775,6 +1882,357 @@
   });
   document.getElementById("changeWho").addEventListener("click", showGate);
 
+  var SCORE_URL = "https://script.google.com/macros/s/AKfycbwJhLSC1iWTjyRENsVvlQTcrTJVA8IHW3KZXQC2PsoHPetI8P40-0ZMI88RQUxwNXvu/exec";
+  var SCORE_TOKEN = "chilin-edu-2026";
+  var SHEET_ID = "1qY-l71g-ApKQGdHtsl9r7QkjcI6iFk7yu3CAu_NmW2w";
+  var ACTIVITY = "八個主要方向";
+  var TEACHER_PIN = "22463959";
+  var CLASS_SIZE = { "4A": 18, "4B": 19, "4C": 19 };
+  var LOCAL_KEY = "directions-scores";
+  var teacherFilter = "all";
+  var teacherRows = [];
+  var teacherOpen = "";
+
+  function reportStage(ok) {
+    if (state.reported || !state.chapter) return;
+    state.reported = true;
+    var who = readWho();
+    if (!who) return;
+    var moves = state.moves || 0;
+    var score = ok ? 1 : 0;
+    var level = state.chapter.id + "-" + (state.stageIndex + 1);
+    var stamp = String(Date.now() % 100000000);
+    var row = {
+      klass: who.className,
+      no: String(who.no),
+      level: level,
+      score: score,
+      moves: moves,
+      stamp: stamp,
+      ts: Date.now(),
+      deleted: false
+    };
+    try {
+      var prev = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+      prev.push(row);
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(prev.slice(-400)));
+    } catch (err) {}
+    try {
+      fetch(SCORE_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          token: SCORE_TOKEN,
+          activity: ACTIVITY,
+          class: who.className,
+          no: String(who.no),
+          level: level,
+          result: ok ? "完成" : "未完成",
+          stars: String(score),
+          hero: String(moves),
+          seconds: stamp
+        })
+      }).catch(function () {});
+    } catch (err) {}
+  }
+
+  function readLocalScores() {
+    try {
+      var rows = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+      return Array.isArray(rows) ? rows : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function gvizCell(row, i) {
+    var c = row && row.c && row.c[i];
+    if (!c) return "";
+    if (c.v === null || c.v === undefined) return c.f || "";
+    return c.v;
+  }
+
+  function gvizTs(v) {
+    var m = String(v || "").match(/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?/);
+    if (!m) return 0;
+    return new Date(+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
+  }
+
+  function scriptJsonp(src, cb) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      var timer = setTimeout(function () { cleanup(); reject(new Error("timeout")); }, 12000);
+      function cleanup() {
+        clearTimeout(timer);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (s.parentNode) s.parentNode.removeChild(s);
+      }
+      window[cb] = function (data) { cleanup(); resolve(data); };
+      s.onerror = function () { cleanup(); reject(new Error("network")); };
+      s.src = src;
+      document.head.appendChild(s);
+    });
+  }
+
+  function parseRemote(table) {
+    var cols = (table.cols || []).map(function (c) { return String(c.label || c.id || ""); });
+    function idx(name) { return cols.indexOf(name); }
+    var iTime = idx("時間"), iClass = idx("班別"), iNo = idx("學號");
+    var iLevel = idx("關卡"), iResult = idx("結果"), iStars = idx("星星");
+    var iHero = idx("角色"), iSec = idx("用時秒");
+    var out = [];
+    (table.rows || []).forEach(function (row) {
+      var klass = String(gvizCell(row, iClass) || "").trim().toUpperCase().replace(/\s+/g, "");
+      var no = String(parseInt(String(gvizCell(row, iNo)), 10));
+      if (!klass || !no || no === "NaN") return;
+      var result = String(iResult >= 0 ? gvizCell(row, iResult) : "");
+      var stars = String(iStars >= 0 ? gvizCell(row, iStars) : "");
+      var level = String(iLevel >= 0 ? gvizCell(row, iLevel) : "");
+      var timeCell = row.c && iTime >= 0 ? row.c[iTime] : null;
+      var ts = gvizTs(timeCell && timeCell.v) || 0;
+      if (/DELETE|刪除|\bDEL\b/i.test(result + " " + stars)) {
+        out.push({ klass: klass, no: no, level: level, ts: ts, deleted: true, stamp: "" });
+        return;
+      }
+      if (!/^[123]-[1-5]$/.test(level)) return;
+      var moves = parseInt(String(iHero >= 0 ? gvizCell(row, iHero) : ""), 10);
+      out.push({
+        klass: klass,
+        no: no,
+        level: level,
+        score: (stars === "1" || result === "完成") ? 1 : 0,
+        moves: isFinite(moves) ? moves : 0,
+        stamp: String(iSec >= 0 ? gvizCell(row, iSec) : ""),
+        ts: ts,
+        deleted: false
+      });
+    });
+    return out;
+  }
+
+  function liveRows(rows) {
+    var cut = {};
+    rows.forEach(function (r) {
+      if (!r.deleted) return;
+      var k = r.klass + "|" + r.no;
+      if (!cut[k] || r.ts > cut[k]) cut[k] = r.ts;
+    });
+    return rows.filter(function (r) {
+      if (r.deleted) return false;
+      var k = r.klass + "|" + r.no;
+      return !cut[k] || r.ts > cut[k];
+    });
+  }
+
+  function mergeRows(remote, local) {
+    var seen = {};
+    var all = [];
+    remote.forEach(function (r) {
+      var k = r.klass + "|" + r.no + "|" + r.level + "|" + r.stamp;
+      if (r.stamp) seen[k] = true;
+      all.push(r);
+    });
+    local.forEach(function (r) {
+      if (!r || r.deleted) return;
+      var k = r.klass + "|" + r.no + "|" + r.level + "|" + r.stamp;
+      if (r.stamp && seen[k]) return;
+      all.push(r);
+    });
+    return liveRows(all);
+  }
+
+  async function fetchRemoteScores() {
+    var cb = "dir_gviz_" + Date.now();
+    var tqx = encodeURIComponent("out:json;responseHandler:" + cb);
+    var src = "https://docs.google.com/spreadsheets/d/" + SHEET_ID +
+      "/gviz/tq?tqx=" + tqx + "&sheet=" + encodeURIComponent(ACTIVITY) +
+      "&headers=1&t=" + Date.now();
+    var data = await scriptJsonp(src, cb);
+    if (!data || data.status === "error" || !data.table) return [];
+    return parseRemote(data.table);
+  }
+
+  function stageKeys() {
+    var keys = [];
+    for (var c = 1; c <= 3; c++) {
+      for (var s = 1; s <= 5; s++) keys.push(c + "-" + s);
+    }
+    return keys;
+  }
+
+  function stageTitle(key) {
+    var p = String(key).split("-");
+    return "第" + p[0] + "關小關" + p[1];
+  }
+
+  function studentSummary(rows) {
+    var byStage = {};
+    rows.forEach(function (r) {
+      if (!byStage[r.level]) byStage[r.level] = [];
+      byStage[r.level].push(r);
+    });
+    var score = 0;
+    var moves = 0;
+    var played = 0;
+    var detail = [];
+    stageKeys().forEach(function (key) {
+      var list = byStage[key] || [];
+      if (!list.length) {
+        detail.push({ key: key, empty: true });
+        return;
+      }
+      played += 1;
+      var wins = list.filter(function (r) { return r.score === 1; });
+      var best = wins.length ? 1 : 0;
+      var chosen;
+      if (wins.length) {
+        chosen = wins.slice().sort(function (a, b) { return a.moves - b.moves || b.ts - a.ts; })[0];
+      } else {
+        chosen = list.slice().sort(function (a, b) { return b.ts - a.ts; })[0];
+      }
+      score += best;
+      moves += chosen.moves;
+      detail.push({
+        key: key,
+        empty: false,
+        score: best,
+        moves: chosen.moves,
+        tries: list.length
+      });
+    });
+    return { score: score, moves: moves, played: played, detail: detail, has: played > 0 };
+  }
+
+  function grouped() {
+    var map = {};
+    teacherRows.forEach(function (r) {
+      if (!CLASS_SIZE[r.klass]) return;
+      var id = r.klass + ":" + r.no;
+      if (!map[id]) map[id] = [];
+      map[id].push(r);
+    });
+    return map;
+  }
+
+  function renderTeacher() {
+    var tabs = document.getElementById("teacherTabs");
+    var classes = teacherFilter === "all" ? ["4A", "4B", "4C"] : [teacherFilter];
+    tabs.innerHTML = ["all", "4A", "4B", "4C"].map(function (id) {
+      var label = id === "all" ? "全部" : id;
+      return '<button type="button" data-filter="' + id + '"' + (teacherFilter === id ? ' class="on"' : "") + ">" + label + "</button>";
+    }).join("");
+    var map = grouped();
+    var people = 0;
+    var scoreSum = 0;
+    var html = "";
+    classes.forEach(function (klass) {
+      if (teacherFilter === "all") html += '<p class="who">' + klass + "</p>";
+      var size = CLASS_SIZE[klass];
+      var seen = {};
+      for (var n = 1; n <= size; n++) seen[String(n)] = true;
+      Object.keys(map).forEach(function (id) {
+        if (id.indexOf(klass + ":") === 0) seen[id.slice(klass.length + 1)] = true;
+      });
+      var nos = Object.keys(seen).sort(function (a, b) { return Number(a) - Number(b); });
+      nos.forEach(function (no) {
+        var id = klass + ":" + no;
+        var sum = studentSummary(map[id] || []);
+        if (sum.has) { people += 1; scoreSum += sum.score; }
+        var open = teacherOpen === id;
+        html += '<article class="score-card">';
+        html += '<div class="top"><div class="who-line">' + klass + "　" + no + ' 號</div>';
+        html += sum.has ? '<div class="mark">' + sum.score + "／15</div>" : '<div class="miss">未有紀錄</div>';
+        html += "</div>";
+        if (sum.has) {
+          html += '<div class="sub">次數 ' + sum.moves + "　已玩 " + sum.played + " 個小關" + (sum.detail.some(function (d) { return !d.empty && d.tries > 1; }) ? "　有小關玩過不只一次" : "") + "</div>";
+          html += '<button type="button" class="change" data-open="' + id + '">' + (open ? "收起各小關" : "看各小關") + "</button>";
+          if (open) {
+            sum.detail.forEach(function (d) {
+              if (d.empty) return;
+              html += '<div class="stage-line">' + stageTitle(d.key) + "　" + d.moves + " 次　" + d.score + " 分" + (d.tries > 1 ? "　玩過 " + d.tries + " 次" : "") + "</div>";
+            });
+          }
+        }
+        html += "</article>";
+      });
+    });
+    document.getElementById("teacherList").innerHTML = html;
+    var status = document.getElementById("teacherStatus");
+    if (!people) status.textContent = "暫時未有成績。學生食到心心或機會用完後會出現。";
+    else status.textContent = "已有紀錄 " + people + " 人　平均 " + (Math.round(scoreSum / people * 10) / 10) + " 分";
+    status.style.color = "";
+  }
+
+  async function loadTeacher() {
+    var status = document.getElementById("teacherStatus");
+    status.style.color = "";
+    status.textContent = "正在讀取成績…";
+    var remote = [];
+    var failed = false;
+    try {
+      remote = await fetchRemoteScores();
+    } catch (err) {
+      failed = true;
+    }
+    teacherRows = mergeRows(remote, readLocalScores());
+    renderTeacher();
+    if (failed) {
+      status.textContent = "未能讀取網上成績。這部裝置交過的成績仍會顯示。";
+      status.style.color = "var(--bad)";
+    }
+  }
+
+  function showTeacher() {
+    gateEl.hidden = true;
+    menuEl.hidden = true;
+    playEl.hidden = true;
+    teacherEl.hidden = false;
+    state.screen = "teacher";
+    var unlocked = false;
+    try { unlocked = sessionStorage.getItem("directions-teacher") === "1"; } catch (err) {}
+    document.getElementById("teacherLock").hidden = unlocked;
+    document.getElementById("teacherBoard").hidden = !unlocked;
+    if (unlocked) loadTeacher();
+  }
+
+  function unlockTeacher() {
+    var pin = String(document.getElementById("teacherPin").value || "").replace(/\s+/g, "");
+    var msg = document.getElementById("teacherMsg");
+    if (pin !== TEACHER_PIN) {
+      msg.textContent = "密碼不正確。";
+      return;
+    }
+    msg.textContent = "";
+    try { sessionStorage.setItem("directions-teacher", "1"); } catch (err) {}
+    document.getElementById("teacherLock").hidden = true;
+    document.getElementById("teacherBoard").hidden = false;
+    loadTeacher();
+  }
+
+  document.getElementById("teacherLink").addEventListener("click", showTeacher);
+  document.getElementById("teacherBack").addEventListener("click", showGate);
+  document.getElementById("teacherLeave").addEventListener("click", showGate);
+  document.getElementById("teacherGo").addEventListener("click", unlockTeacher);
+  document.getElementById("teacherPin").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") unlockTeacher();
+  });
+  document.getElementById("teacherRefresh").addEventListener("click", loadTeacher);
+  document.getElementById("teacherTabs").addEventListener("click", function (ev) {
+    var btn = ev.target.closest("button");
+    if (!btn) return;
+    teacherFilter = btn.getAttribute("data-filter") || "all";
+    teacherOpen = "";
+    renderTeacher();
+  });
+  document.getElementById("teacherList").addEventListener("click", function (ev) {
+    var btn = ev.target.closest("button[data-open]");
+    if (!btn) return;
+    var id = btn.getAttribute("data-open");
+    teacherOpen = teacherOpen === id ? "" : id;
+    renderTeacher();
+  });
+
   document.querySelectorAll("button.level").forEach(function (btn) {
     btn.addEventListener("click", function () {
       blip(520, 0.06, "sine", 0.03);
@@ -1784,11 +2242,13 @@
   document.getElementById("back").addEventListener("click", function () {
     state.screen = "menu";
     playEl.hidden = true;
+    teacherEl.hidden = true;
     menuEl.hidden = false;
   });
   document.getElementById("btnMenu").addEventListener("click", function () {
     state.screen = "menu";
     playEl.hidden = true;
+    teacherEl.hidden = true;
     menuEl.hidden = false;
   });
   document.getElementById("btnAgain").addEventListener("click", function () {
@@ -1819,6 +2279,7 @@
   if (playId === "1" || playId === "2" || playId === "3") {
     gateEl.hidden = true;
     menuEl.hidden = true;
+    teacherEl.hidden = true;
     playEl.hidden = false;
     var force = playEl.offsetHeight;
     resizeCanvas();
