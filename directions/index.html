@@ -157,11 +157,13 @@
     text-align: center;
   }
   .hero-card img {
-    height: min(26vh, 168px);
-    width: auto;
+    width: min(100%, 480px);
+    height: min(34vh, 280px);
+    object-fit: cover;
+    object-position: center;
+    border-radius: 14px;
     display: block;
-    margin: 0 auto 6px;
-    filter: drop-shadow(0 8px 12px rgba(0,0,0,.18));
+    margin: 0 auto 8px;
   }
   .hero-card h1 {
     margin: 0;
@@ -350,7 +352,10 @@
       align-content: start;
     }
     #gate .sheet { margin-top: 0; }
-    #gate .hero-card img { height: 64px; }
+    #gate .hero-card img, #menu .hero-card img {
+      width: 100%;
+      height: min(46vh, 220px);
+    }
     #classSelect, #studentNo, #gateGo, #teacherLink, #teacherPin, #teacherGo, #teacherRefresh { min-height: 44px; font-size: 16px; }
   }
 </style>
@@ -358,7 +363,7 @@
 <body>
   <div id="gate">
     <div class="hero-card">
-      <img src="assets/boy.png" alt="小志" draggable="false">
+      <img src="assets/board.png" alt="遊戲畫面" draggable="false">
       <h1>八個主要方向</h1>
       <p class="sub">四年級數學　第17課</p>
     </div>
@@ -408,15 +413,11 @@
 
   <div id="menu" hidden>
     <div class="hero-card">
-      <img src="assets/boy.png" alt="小志" draggable="false">
+      <img src="assets/board.png" alt="遊戲畫面" draggable="false">
       <h1>八個主要方向</h1>
       <p class="sub">四年級數學　第17課</p>
     </div>
     <div class="sheet">
-      <p>小志在方格地圖裡行走，要去食心心。他自己選方向，行到哪裡就停在哪裡。</p>
-      <p>每行一步用一次機會。撞牆也用一次。每次可以多行錯三次，路越長，機會越多。每次地圖都不同。</p>
-      <p>看十字上的「北」，在選單選出方向，再按「行」。只有上下左右可以行，斜向是牆。</p>
-      <p>不懂方向可以按「提示」。每個小關只可以按一次，八個方向會在十字上顯示十秒。</p>
       <p class="who" id="who"></p>
       <div class="levels">
         <button class="level" type="button" data-level="1">
