@@ -406,7 +406,7 @@
       <p>小志在方格地圖裡行走，要去食心心。他自己選方向，行到哪裡就停在哪裡。</p>
       <p>每行一步用一次機會。撞牆也用一次。每次可以多行錯三次，路越長，機會越多。每次地圖都不同。</p>
       <p>看十字上的「北」，在選單選出方向，再按「行」。只有上下左右可以行，斜向是牆。</p>
-      <p>不懂方向可以按「提示」。每個小關可以按兩次，八個方向會在十字上顯示十秒。</p>
+      <p>不懂方向可以按「提示」。每個小關只可以按一次，八個方向會在十字上顯示十秒。</p>
       <p class="who" id="who"></p>
       <div class="levels">
         <button class="level" type="button" data-level="1">
@@ -448,7 +448,7 @@
           <label for="dirSelect">選方向</label>
           <select id="dirSelect"></select>
           <button type="button" id="go">行</button>
-          <button type="button" id="hintBtn">提示（剩餘 2 次）</button>
+          <button type="button" id="hintBtn">提示（剩餘 1 次）</button>
         </div>
         <div id="done" hidden>
           <p id="doneText"></p>
@@ -530,7 +530,7 @@
     chances: 5,
     moves: 0,
     reported: false,
-    hintsLeft: 2,
+    hintsLeft: 1,
     hintUntil: 0,
     chapter: null,
     stageIndex: 0,
@@ -1165,7 +1165,7 @@
     state.chances = level.chances;
     state.moves = 0;
     state.reported = false;
-    state.hintsLeft = 2;
+    state.hintsLeft = 1;
     state.hintUntil = 0;
     state.won = false;
     state.expr = "normal";
