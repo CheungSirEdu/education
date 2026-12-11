@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="八個主要方向">
+<meta name="theme-color" content="#1f4e8c">
+<title>八個主要方向</title>
+<style>
+  :root {
+    --ink: #1c2833;
+    --accent: #1f4e8c;
+    --cream: #fbf8f1;
+    --paper: #e7eef6;
+    --gold: #e8c15a;
+    --ok: #1e8a5a;
+    --bad: #c0392b;
+    --muted: #5d6d7e;
+    --line: #d5e0ea;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "PingFang HK", "PingFang TC", "Heiti TC", "Noto Sans TC", "微軟正黑體", sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    overflow: hidden;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-text-size-adjust: 100%;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  #menu, #play {
+    height: 100dvh;
+    max-width: 100%;
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  #menu { max-width: 720px; margin: 0 auto; overflow: auto; }
+  .hero-card {
+    background: var(--accent);
+    color: #fff;
+    border-radius: 18px;
+    padding: 16px 16px 14px;
+    text-align: center;
+  }
+  .hero-card img {
+    height: min(26vh, 168px);
+    width: auto;
+    display: block;
+    margin: 0 auto 6px;
+    filter: drop-shadow(0 8px 12px rgba(0,0,0,.18));
+  }
+  .hero-card h1 {
+    margin: 0;
+    font-size: clamp(28px, 7vw, 40px);
+    letter-spacing: .12em;
+    font-weight: 800;
+  }
+  .hero-card .sub { margin: 4px 0 0; color: #f8f1d8; font-weight: 700; font-size: 16px; }
+  .sheet {
+    background: var(--cream);
+    border-radius: 18px;
+    margin-top: 12px;
+    padding: 14px 14px 16px;
+    box-shadow: 0 8px 24px rgba(31, 78, 140, .12);
+  }
+  .sheet p { margin: 0 0 8px; line-height: 1.55; font-size: 16px; }
+  .levels { display: grid; gap: 10px; margin-top: 12px; }
+  button.level {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    border-radius: 16px;
+    min-height: 76px;
+    padding: 12px 16px;
+    background: var(--accent);
+    color: #fff;
+    touch-action: manipulation;
+  }
+  button.level strong { font-size: 22px; letter-spacing: .06em; }
+  button.level span { font-size: 16px; color: #f8f1d8; font-weight: 700; }
+  button.level.alt { background: #e8a23a; color: #1c2833; }
+  button.level.alt span { color: #3d3420; }
+  button.level.green { background: #1e8a5a; }
+  button.level.green span { color: #e7fff3; }
+  #play {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  header.bar {
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 14px;
+    padding: 8px 10px;
+  }
+  .titles { min-width: 0; }
+  header.bar h1 { margin: 0; font-size: clamp(18px, 4.4vw, 26px); letter-spacing: .08em; font-weight: 800; }
+  header.bar p { margin: 2px 0 0; color: #f8f1d8; font-weight: 650; font-size: 13px; line-height: 1.35; }
+  .head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  #step {
+    margin: 0 0 2px;
+    font-size: clamp(22px, 5vw, 30px);
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1.2;
+  }
+  #step.low { color: var(--bad); }
+  .head-actions button, #done button, .ghost {
+    border: 0;
+    background: rgba(255,255,255,.16);
+    color: #fff;
+    border-radius: 10px;
+    font-weight: 800;
+    font-size: 15px;
+    min-height: 40px;
+    padding: 0 10px;
+    touch-action: manipulation;
+  }
+  .play-main { flex: 1; min-height: 0; min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .board-wrap {
+    flex: 1 1 auto;
+    min-height: 180px;
+    background: #2f7a38;
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+  }
+  #board { width: 100%; height: 100%; display: block; touch-action: none; }
+  .panel { flex: 0 0 auto; min-width: 0; }
+  #levelname { margin: 0; font-weight: 800; color: var(--accent); font-size: 16px; }
+  #hint { margin: 2px 0 0; color: var(--muted); font-size: 14px; line-height: 1.4; min-height: 1.4em; }
+  #question {
+    margin: 4px 0 8px;
+    font-size: clamp(17px, 4.4vw, 24px);
+    font-weight: 800;
+    line-height: 1.35;
+    min-height: 2.6em;
+    overflow-wrap: anywhere;
+  }
+  .ask {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(100%, 420px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  .ask label { font-weight: 800; color: var(--accent); font-size: 16px; }
+  #dirSelect, #go {
+    width: 100%;
+    min-height: 52px;
+    border: 0;
+    border-radius: 14px;
+    font-size: 20px;
+    font-weight: 800;
+    touch-action: manipulation;
+  }
+  #dirSelect {
+    background: #fff;
+    color: var(--accent);
+    padding: 0 12px;
+    box-shadow: 0 2px 0 #d5e0ea;
+  }
+  #dirSelect.ok { background: #d8f5e4; color: var(--ok); }
+  #dirSelect.bad { background: #ffd8df; color: var(--bad); }
+  #go { background: var(--accent); color: #fff; }
+  #go:disabled, #dirSelect:disabled { opacity: .45; }
+  #done { display: grid; gap: 8px; }
+  #done[hidden], #askbox[hidden], #menu[hidden], #play[hidden] { display: none !important; }
+  #log, #testout {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #play:has(#done:not([hidden])) #hint,
+  #play:has(#done:not([hidden])) #question { display: none; }
+  #doneText { margin: 0 0 4px; font-size: 22px; font-weight: 800; color: var(--ok); }
+  #doneText.fail { color: var(--bad); }
+  #done button {
+    background: var(--accent);
+    min-height: 48px;
+    font-size: 18px;
+    border-radius: 12px;
+  }
+  #done button.light { background: #e8eef5; color: var(--accent); }
+  @media (max-width: 640px) {
+    header.bar { grid-template-columns: minmax(0, 1fr); }
+    .head-actions { justify-content: flex-start; }
+    header.bar h1 { font-size: 20px; letter-spacing: .04em; }
+  }
+  @media (min-width: 860px) {
+    .play-main { display: grid; grid-template-columns: 1fr 360px; grid-template-rows: 1fr; align-items: stretch; }
+    .panel { display: flex; flex-direction: column; justify-content: center; }
+    .ask { width: 100%; }
+    #dirSelect, #go { min-height: 64px; font-size: 22px; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .play-main { display: grid; grid-template-columns: 1fr 300px; }
+    header.bar p { display: none; }
+    #question { font-size: 16px; min-height: 0; margin-bottom: 4px; }
+    #dirSelect, #go { min-height: 44px; font-size: 16px; border-radius: 10px; }
+    #menu { padding-top: 8px; }
+  }
+</style>
+</head>
+<body>
+  <div id="menu">
+    <div class="hero-card">
+      <img src="assets/boy.png" alt="小志" draggable="false">
+      <h1>八個主要方向</h1>
+      <p class="sub">四年級數學　第17課</p>
+    </div>
+    <div class="sheet">
+      <p>小志在方格地圖裡行走，要去食心心。他自己選方向，行到哪裡就停在哪裡。</p>
+      <p>每行一步用一次機會。撞牆也用一次。每次可以多行錯三次，路越長，機會越多。每次地圖都不同。</p>
+      <p>看十字上的「北」，在選單選出方向，再按「行」。只有上下左右可以行，斜向是牆。</p>
+      <div class="levels">
+        <button class="level" type="button" data-level="1">
+          <strong>第1關</strong>
+          <span>自由行　五個小關　各五次機會</span>
+        </button>
+        <button class="level alt" type="button" data-level="2">
+          <strong>第2關</strong>
+          <span>有牆擋住　五個小關</span>
+        </button>
+        <button class="level green" type="button" data-level="3">
+          <strong>第3關</strong>
+          <span>要繞更遠　五個小關</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="play" hidden>
+    <header class="bar">
+      <div class="titles">
+        <h1>八個主要方向</h1>
+        <p>四年級數學　第17課</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" id="mute" aria-label="開關聲音">聲</button>
+        <button type="button" id="back">選關</button>
+      </div>
+    </header>
+    <div class="play-main">
+      <div class="board-wrap"><canvas id="board"></canvas></div>
+      <div class="panel">
+        <p id="step">還有 5 次機會</p>
+        <p id="levelname"></p>
+        <p id="hint"></p>
+        <p id="question"></p>
+        <div id="askbox" class="ask">
+          <label for="dirSelect">選方向</label>
+          <select id="dirSelect"></select>
+          <button type="button" id="go">行</button>
+        </div>
+        <div id="done" hidden>
+          <p id="doneText"></p>
+          <button type="button" id="btnNext">下一關</button>
+          <button type="button" id="btnAgain" class="light">再玩一題</button>
+          <button type="button" id="btnMenu" class="light">返回選關</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <pre id="testout" hidden></pre>
+  <pre id="log" hidden></pre>
+<script>
+(function () {
+  "use strict";
+
+  // 八個主要方向由北起順時針。northTurns 是「北」由畫面上方順時針轉了幾格（每格 45°）。
+  var DIRS = [
+    { name: "北", dx: 0, dy: -1 },
+    { name: "東北", dx: 1, dy: -1 },
+    { name: "東", dx: 1, dy: 0 },
+    { name: "東南", dx: 1, dy: 1 },
+    { name: "南", dx: 0, dy: 1 },
+    { name: "西南", dx: -1, dy: 1 },
+    { name: "西", dx: -1, dy: 0 },
+    { name: "西北", dx: -1, dy: -1 }
+  ];
+
+  var GRID = 10;
+  var CHAPTERS = [
+    { id: 1, stageCount: 5 },
+    { id: 2, stageCount: 5 },
+    { id: 3, stageCount: 5 }
+  ];
+  // openMin 係冇磚時最短步數。targetMin 大過 openMin，磚先算真係要兜路。
+  var STAGE_SPECS = {
+    1: [
+      { where: "body", parity: "even", openMin: 2, targetMin: 2 },
+      { where: "body", parity: "even", openMin: 2, targetMin: 2 },
+      { where: "body", parity: "even", openMin: 2, targetMin: 2 },
+      { where: "body", parity: "odd", openMin: 2, targetMin: 2 },
+      { where: "body", parity: "odd", openMin: 2, targetMin: 2 }
+    ],
+    2: [
+      { where: "corner", parity: "odd", openMin: 2, targetMin: 3 },
+      { where: "corner", parity: "odd", openMin: 2, targetMin: 3 },
+      { where: "corner", parity: "odd", openMin: 2, targetMin: 4 },
+      { where: "corner", parity: "odd", openMin: 3, targetMin: 4 },
+      { where: "corner", parity: "odd", openMin: 3, targetMin: 5 }
+    ],
+    3: [
+      { where: "corner", parity: "odd", openMin: 2, targetMin: 4 },
+      { where: "corner", parity: "odd", openMin: 3, targetMin: 5 },
+      { where: "corner", parity: "odd", openMin: 2, targetMin: 5 },
+      { where: "corner", parity: "odd", openMin: 3, targetMin: 5 },
+      { where: "corner", parity: "odd", openMin: 4, targetMin: 6 }
+    ]
+  };
+
+  var params = new URLSearchParams(location.search);
+  var canvas = document.getElementById("board");
+  var ctx = canvas.getContext("2d");
+  var menuEl = document.getElementById("menu");
+  var playEl = document.getElementById("play");
+  var dirSelect = document.getElementById("dirSelect");
+  var goBtn = document.getElementById("go");
+  var audioCtx = null;
+  var muted = false;
+  var lastTick = 0;
+  var loopOn = false;
+
+  var state = {
+    screen: "menu",
+    level: null,
+    exp: null,
+    view: null,
+    chances: 5,
+    chapter: null,
+    stageIndex: 0,
+    lastTurns: -1,
+    won: false,
+    mode: "idle",
+    c: 0,
+    r: 0,
+    face: { x: 0, y: 1 },
+    targetFace: { x: 0, y: 1 },
+    expr: "normal",
+    points: null,
+    seg: 0,
+    segT: 0,
+    segDur: 300,
+    walkDone: null,
+    turnT: 0,
+    missT: 0,
+    bumpT: 0,
+    bumpVec: { x: 0, y: 1 },
+    eatT: 0,
+    returnPath: null,
+    holdShot: false,
+    picked: null,
+    tile: 40,
+    originX: 0,
+    originY: 0,
+    viewW: 300,
+    viewH: 300,
+    gutter: 0,
+    walkTime: 0
+  };
+
+  function keyOf(p) { return p.c + "," + p.r; }
+
+  function isExtra(c, r, extra) {
+    var list = extra !== undefined && extra !== null ? extra : ((state.level && state.level.extra) || []);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].c === c && list[i].r === r) return true;
+    }
+    return false;
+  }
+
+  function isBlock(c, r, extra) {
+    if (c < 0 || r < 0 || c > GRID || r > GRID) return true;
+    if (c === 0 || r === 0 || c === GRID || r === GRID) return true;
+    if (c % 2 === 0 && r % 2 === 0) return true;
+    return isExtra(c, r, extra);
+  }
+
+  function movePath(c, r, dx, dy, extra, heart) {
+    var path = [{ c: c, r: r }];
+    for (var i = 0; i < 2; i++) {
+      var nc = c + dx;
+      var nr = r + dy;
+      if (isBlock(nc, nr, extra)) break;
+      c = nc;
+      r = nr;
+      path.push({ c: c, r: r });
+      if (heart && c === heart.c && r === heart.r) break;
+    }
+    return path;
+  }
+
+  function screenIndexOf(dx, dy) {
+    for (var i = 0; i < DIRS.length; i++) {
+      if (DIRS[i].dx === dx && DIRS[i].dy === dy) return i;
+    }
+    return -1;
+  }
+
+  function compassOfScreen(screen, turns) {
+    return (screen - turns + 8) % 8;
+  }
+
+  function shortest(level) {
+    var extra = level.extra || [];
+    var q = [{ c: level.start.c, r: level.start.r, dist: 0, from: null, dir: null }];
+    var seen = {};
+    seen[keyOf(level.start)] = true;
+    var head = 0;
+    var orth = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    while (head < q.length) {
+      var cur = q[head];
+      head += 1;
+      if (cur.c === level.heart.c && cur.r === level.heart.r) return cur;
+      for (var i = 0; i < orth.length; i++) {
+        var path = movePath(cur.c, cur.r, orth[i][0], orth[i][1], extra, level.heart);
+        if (path.length < 2) continue;
+        var end = path[path.length - 1];
+        var k = keyOf(end);
+        if (seen[k]) continue;
+        seen[k] = true;
+        q.push({ c: end.c, r: end.r, dist: cur.dist + 1, from: cur, dir: orth[i] });
+      }
+    }
+    return null;
+  }
+
+  function routeNames(level) {
+    var node = shortest(level);
+    var dirs = [];
+    while (node && node.dir) {
+      dirs.push(node.dir);
+      node = node.from;
+    }
+    dirs.reverse();
+    return dirs.map(function (d) {
+      return DIRS[compassOfScreen(screenIndexOf(d[0], d[1]), level.northTurns)].name;
+    });
+  }
+
+  var WALK = null;
+  function walkCells() {
+    if (WALK) return WALK;
+    WALK = [];
+    for (var c = 1; c <= 9; c++) {
+      for (var r = 1; r <= 9; r++) {
+        if (!isBlock(c, r, [])) WALK.push({ c: c, r: r });
+      }
+    }
+    return WALK;
+  }
+
+  function randInt(n) { return Math.floor(Math.random() * n); }
+
+  function distOf(start, heart, extra) {
+    var node = shortest({ start: start, heart: heart, extra: extra });
+    return node ? node.dist : null;
+  }
+
+  function allShortestCells(start, heart, extra) {
+    var target = distOf(start, heart, extra);
+    var cells = {};
+    if (target === null) return cells;
+    var orth = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    var q = [start];
+    var seen = {};
+    var prev = {};
+    seen[keyOf(start)] = 0;
+    prev[keyOf(start)] = [];
+    var head = 0;
+    while (head < q.length) {
+      var cur = q[head];
+      head += 1;
+      var d = seen[keyOf(cur)];
+      if (d >= target) continue;
+      for (var i = 0; i < orth.length; i++) {
+        var path = movePath(cur.c, cur.r, orth[i][0], orth[i][1], extra, heart);
+        if (path.length < 2) continue;
+        var end = path[path.length - 1];
+        var nd = d + 1;
+        var ek = keyOf(end);
+        if (seen[ek] !== undefined && seen[ek] < nd) continue;
+        if (seen[ek] === undefined) {
+          seen[ek] = nd;
+          prev[ek] = [];
+          q.push(end);
+        }
+        if (seen[ek] === nd) prev[ek].push({ from: cur, between: path.slice(1) });
+      }
+    }
+    var stack = [{ node: heart, d: target }];
+    var used = {};
+    while (stack.length) {
+      var item = stack.pop();
+      var mark = keyOf(item.node) + "@" + item.d;
+      if (used[mark]) continue;
+      used[mark] = true;
+      var links = prev[keyOf(item.node)] || [];
+      for (var j = 0; j < links.length; j++) {
+        var between = links[j].between;
+        for (var b = 0; b < between.length; b++) {
+          var cell = between[b];
+          if (keyOf(cell) !== keyOf(heart) && keyOf(cell) !== keyOf(start)) cells[keyOf(cell)] = cell;
+        }
+        if (seen[keyOf(links[j].from)] === item.d - 1) stack.push({ node: links[j].from, d: item.d - 1 });
+      }
+    }
+    return cells;
+  }
+
+  function cellsOfRoute(level) {
+    var node = shortest(level);
+    var dirs = [];
+    while (node && node.dir) {
+      dirs.push(node.dir);
+      node = node.from;
+    }
+    dirs.reverse();
+    var cells = {};
+    var c = level.start.c;
+    var r = level.start.r;
+    for (var i = 0; i < dirs.length; i++) {
+      var path = movePath(c, r, dirs[i][0], dirs[i][1], level.extra, level.heart);
+      for (var k = 1; k < path.length; k++) cells[keyOf(path[k])] = path[k];
+      var end = path[path.length - 1];
+      c = end.c;
+      r = end.r;
+    }
+    return cells;
+  }
+
+  function shuffleInPlace(list) {
+    for (var s = list.length - 1; s > 0; s--) {
+      var j = randInt(s + 1);
+      var tmp = list[s];
+      list[s] = list[j];
+      list[j] = tmp;
+    }
+    return list;
+  }
+
+  function makeOpen(openMin) {
+    var cells = walkCells();
+    for (var attempt = 0; attempt < 400; attempt++) {
+      var start = cells[randInt(cells.length)];
+      var heart = cells[randInt(cells.length)];
+      if (keyOf(start) === keyOf(heart)) continue;
+      if (start.c === heart.c || start.r === heart.r) continue;
+      if (distOf(start, heart, []) !== openMin) continue;
+      return {
+        start: { c: start.c, r: start.r },
+        heart: { c: heart.c, r: heart.r },
+        extra: [],
+        min: openMin,
+        chances: openMin + 3
+      };
+    }
+    return null;
+  }
+
+  function makeWall(spec) {
+    var cells = walkCells();
+    for (var attempt = 0; attempt < 280; attempt++) {
+      var start = cells[randInt(cells.length)];
+      var heart = cells[randInt(cells.length)];
+      if (keyOf(start) === keyOf(heart)) continue;
+      if (start.c === heart.c || start.r === heart.r) continue;
+      if (distOf(start, heart, []) !== spec.openMin) continue;
+      var extra = [];
+      var guard = 0;
+      var failed = false;
+      while (distOf(start, heart, extra) < spec.targetMin && guard < 8) {
+        guard += 1;
+        var cur = distOf(start, heart, extra);
+        var candMap = allShortestCells(start, heart, extra);
+        var cands = [];
+        for (var ck in candMap) cands.push(candMap[ck]);
+        shuffleInPlace(cands);
+        var placed = null;
+        for (var ci = 0; ci < cands.length; ci++) {
+          var trial = extra.concat([cands[ci]]);
+          var d2 = distOf(start, heart, trial);
+          if (d2 === null || d2 <= cur || d2 > spec.targetMin) continue;
+          placed = cands[ci];
+          break;
+        }
+        if (!placed) { failed = true; break; }
+        extra.push(placed);
+      }
+      if (failed) continue;
+      var dOpen = distOf(start, heart, []);
+      var dWall = distOf(start, heart, extra);
+      if (dOpen !== spec.openMin || dWall !== spec.targetMin || !extra.length) continue;
+      var necessary = true;
+      for (var bi = 0; bi < extra.length; bi++) {
+        var without = [];
+        for (var bj = 0; bj < extra.length; bj++) if (bj !== bi) without.push(extra[bj]);
+        var dw = distOf(start, heart, without);
+        if (dw === null || dw >= dWall) { necessary = false; break; }
+      }
+      if (!necessary) continue;
+      var oldMap = allShortestCells(start, heart, []);
+      var fresh = { start: start, heart: heart, extra: extra, northTurns: 0 };
+      var newMap = cellsOfRoute(fresh);
+      var detour = false;
+      for (var nk in newMap) {
+        if (nk !== keyOf(heart) && nk !== keyOf(start) && !oldMap[nk]) detour = true;
+      }
+      if (!detour) continue;
+      return {
+        start: { c: start.c, r: start.r },
+        heart: { c: heart.c, r: heart.r },
+        extra: extra.map(function (p) { return { c: p.c, r: p.r }; }),
+        min: spec.targetMin,
+        chances: spec.targetMin + 3
+      };
+    }
+    return null;
+  }
+
+  function pickTurns(parity) {
+    var pool = parity === "even" ? [0, 2, 4, 6] : [1, 3, 5, 7];
+    var choices = [];
+    for (var i = 0; i < pool.length; i++) if (pool[i] !== state.lastTurns) choices.push(pool[i]);
+    if (!choices.length) choices = pool;
+    var turns = choices[randInt(choices.length)];
+    state.lastTurns = turns;
+    return turns;
+  }
+
+  function buildStage(id, index) {
+    var spec = STAGE_SPECS[id][index];
+    var body = null;
+    for (var t = 0; t < 4 && !body; t++) {
+      body = spec.targetMin > spec.openMin ? makeWall(spec) : makeOpen(spec.openMin);
+    }
+    if (!body) {
+      body = makeOpen(2) || {
+        start: { c: 5, r: 5 },
+        heart: { c: 7, r: 3 },
+        extra: [],
+        min: 2,
+        chances: 5
+      };
+    }
+    body.where = spec.where;
+    body.northTurns = pickTurns(spec.parity);
+    body.title = "第" + id + "關　小關" + (index + 1);
+    return body;
+  }
+
+  function screenOf(compass, turns) { return (compass + turns) % 8; }
+
+  function screenVec(screenIndex) {
+    var d = DIRS[screenIndex];
+    var len = Math.hypot(d.dx, d.dy) || 1;
+    return { x: d.dx / len, y: d.dy / len };
+  }
+
+  function faceBetween(a, b) {
+    var len = Math.hypot(b.c - a.c, b.r - a.r) || 1;
+    return { x: (b.c - a.c) / len, y: (b.r - a.r) / len };
+  }
+
+  function clonePoint(p) { return { c: p.c, r: p.r }; }
+
+  function computeView() {
+    return { minC: -0.15, minR: -0.15, maxC: GRID + 0.15, maxR: GRID + 0.15 };
+  }
+
+  function chapterById(id) {
+    for (var i = 0; i < CHAPTERS.length; i++) {
+      if (CHAPTERS[i].id === id) return CHAPTERS[i];
+    }
+    return null;
+  }
+
+  function levelLabel(chapter, index) {
+    return "第" + chapter.id + "關　小關 " + (index + 1) + "／" + chapter.stageCount;
+  }
+
+  function checkLevel(level, spec) {
+    var problems = [];
+    var node = shortest(level);
+    var d = node ? node.dist : -1;
+    if (isBlock(level.start.c, level.start.r, level.extra)) problems.push("起點是牆");
+    if (isBlock(level.heart.c, level.heart.r, level.extra)) problems.push("心心是牆");
+    if (!node) problems.push("去不到心心");
+    else if (d !== level.min) problems.push("最短應是 " + level.min + " 實際 " + d);
+    if (level.chances !== level.min + 3) problems.push("機會應是最短加三");
+    var open = distOf(level.start, level.heart, []);
+    if (spec.targetMin > spec.openMin) {
+      if (!level.extra.length) problems.push("冇磚");
+      if (open === null || open >= d) problems.push("磚冇令路變長");
+      for (var i = 0; i < level.extra.length; i++) {
+        var without = [];
+        for (var j = 0; j < level.extra.length; j++) if (j !== i) without.push(level.extra[j]);
+        var dw = distOf(level.start, level.heart, without);
+        if (dw === null || dw >= d) problems.push("有磚冇用");
+      }
+      var oldMap = allShortestCells(level.start, level.heart, []);
+      var newMap = cellsOfRoute(level);
+      var detour = false;
+      for (var nk in newMap) {
+        if (nk !== keyOf(level.heart) && nk !== keyOf(level.start) && !oldMap[nk]) detour = true;
+      }
+      if (!detour) problems.push("冇兜路");
+    } else if (level.extra.length) problems.push("唔應該有磚");
+    if (spec.parity === "even" && level.northTurns % 2 !== 0) problems.push("十字應打平");
+    if (spec.parity === "odd" && level.northTurns % 2 !== 1) problems.push("十字應轉側");
+    if (level.where !== spec.where) problems.push("指南針位置");
+    return problems;
+  }
+
+  function selfTest() {
+    var lines = [];
+    var bad = 0;
+    var sigs = {};
+    var t0 = Date.now();
+    [1, 2, 3].forEach(function (id) {
+      for (var round = 0; round < 3; round++) {
+        state.lastTurns = -1;
+        for (var i = 0; i < STAGE_SPECS[id].length; i++) {
+          var level = buildStage(id, i);
+          var problems = checkLevel(level, STAGE_SPECS[id][i]);
+          var sig = keyOf(level.start) + ">" + keyOf(level.heart) + "/" + level.northTurns + "/" + level.extra.map(keyOf).join(".");
+          sigs[sig] = (sigs[sig] || 0) + 1;
+          if (round === 0) {
+            var nv = DIRS[level.northTurns];
+            var aim = (nv.dy < 0 ? "上" : nv.dy > 0 ? "下" : "") + (nv.dx > 0 ? "右" : nv.dx < 0 ? "左" : "");
+            lines.push("第" + id + "關小關" + (i + 1) + " 北" + aim + " 起點" + keyOf(level.start) + " 心心" + keyOf(level.heart) + " 磚" + level.extra.length + " 最短" + level.min + " 機會" + level.chances + " 路" + routeNames(level).join("、"));
+          }
+          if (problems.length) {
+            bad += 1;
+            lines.push("問題第" + id + "關小關" + (i + 1) + "：" + problems.join("、"));
+          }
+        }
+      }
+    });
+    var unique = 0;
+    var repeated = 0;
+    for (var s in sigs) {
+      unique += 1;
+      if (sigs[s] > 1) repeated += 1;
+    }
+    if (unique < 30) lines.push("變化太少 " + unique);
+    lines.push(bad ? "問題：" + bad : "問題：沒有");
+    lines.push("抽樣不同圖 " + unique + "，重覆 " + repeated + "，用時 " + (Date.now() - t0) + "ms");
+    return lines.join("\n");
+  }
+
+  function setText(id, text) {
+    document.getElementById(id).textContent = text;
+    if (id === "question") {
+      var log = document.getElementById("log");
+      log.textContent = (log.textContent ? log.textContent + " | " : "") + text;
+    }
+  }
+
+  function setButtons(on) {
+    dirSelect.disabled = !on;
+    goBtn.disabled = !on;
+  }
+
+  function clearFlash() {
+    dirSelect.classList.remove("ok", "bad");
+  }
+
+  function flash(compass, ok) {
+    dirSelect.classList.add(ok ? "ok" : "bad");
+  }
+
+  function blip(freq, dur, type, gain) {
+    if (muted) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = type || "sine";
+      o.frequency.value = freq;
+      g.gain.value = gain || 0.04;
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (err) { /* 無聲亦可玩 */ }
+  }
+
+  function beginWalk(points, done) {
+    state.mode = "walk";
+    state.points = points;
+    state.seg = 0;
+    state.segT = 0;
+    state.walkDone = done;
+    state.c = points[0].c;
+    state.r = points[0].r;
+    if (points[1]) state.targetFace = faceBetween(points[0], points[1]);
+  }
+
+  function compassHint() {
+    var tilted = state.level.northTurns % 2 === 1;
+    var line = state.level.where === "body"
+      ? (tilted ? "看小志身上的十字，紅色一端是北，今次指向角落。" : "看小志身上的十字，紅色一端是北。斜向是牆。")
+      : "看右上角的十字，紅色一端是北，今次指向角落。";
+    if (state.level.extra && state.level.extra.length) line += "橙色的磚擋住近路，要繞路。";
+    return line;
+  }
+
+  function showChances() {
+    var n = Math.max(0, state.chances);
+    var el = document.getElementById("step");
+    el.textContent = "還有 " + n + " 次機會";
+    el.classList.toggle("low", n <= 2);
+  }
+
+  function startAsk() {
+    state.mode = "ask";
+    state.expr = "normal";
+    state.picked = null;
+    dirSelect.value = "";
+    clearFlash();
+    setButtons(true);
+    showChances();
+    setText("question", "選一個方向，幫小志行去心心。");
+    setText("hint", compassHint());
+  }
+
+  function beginEat() {
+    state.mode = "eat";
+    state.eatT = 0;
+    state.expr = "happy";
+    state.won = true;
+    setText("question", "小志食到心心！");
+    setText("hint", "");
+    blip(523, 0.12, "triangle", 0.05);
+    setTimeout(function () { blip(659, 0.12, "triangle", 0.05); }, 120);
+    setTimeout(function () { blip(784, 0.18, "triangle", 0.05); }, 240);
+  }
+
+  function spendChance() {
+    state.chances -= 1;
+    showChances();
+  }
+
+  function beginBump(screen, message) {
+    state.mode = "bump";
+    state.bumpT = 0;
+    state.bumpVec = screenVec(screen);
+    state.targetFace = screenVec(screen);
+    state.expr = "miss";
+    setText("question", message);
+    setText("hint", "還有 " + Math.max(0, state.chances) + " 次機會。");
+  }
+
+  function choose(compass) {
+    if (state.mode !== "ask") return;
+    state.holdShot = false;
+    var screen = screenOf(compass, state.level.northTurns);
+    var step = DIRS[screen];
+    var name = DIRS[compass].name;
+    state.picked = compass;
+    setButtons(false);
+    spendChance();
+    if (step.dx !== 0 && step.dy !== 0) {
+      flash(compass, false);
+      blip(196, 0.18, "square", 0.03);
+      beginBump(screen, "斜向有牆，不能這樣行。");
+      return;
+    }
+    var path = movePath(state.c, state.r, step.dx, step.dy, state.level.extra, state.level.heart);
+    if (path.length < 2) {
+      flash(compass, false);
+      blip(196, 0.18, "square", 0.03);
+      beginBump(screen, "這個方向有牆。");
+      return;
+    }
+    flash(compass, true);
+    var end = path[path.length - 1];
+    var reached = end.c === state.level.heart.c && end.r === state.level.heart.r;
+    setText("question", reached ? "向" + name + "走，去食心心。" : "向" + name + "走。");
+    blip(660, 0.08, "sine", 0.04);
+    beginWalk(path, function () {
+      if (reached) beginEat();
+      else if (state.chances <= 0) showFail();
+      else startAsk();
+    });
+  }
+
+  function showDone() {
+    var chapter = state.chapter;
+    var more = state.stageIndex + 1 < chapter.stageCount;
+    var lastChapter = chapter.id === CHAPTERS[CHAPTERS.length - 1].id;
+    var btn = document.getElementById("btnNext");
+    var msg = more ? "小志食到心心了！" : (lastChapter ? "三關都完成了。" : "第" + chapter.id + "關完成了！");
+    state.won = true;
+    document.getElementById("doneText").classList.remove("fail");
+    setText("doneText", msg);
+    setText("question", msg);
+    btn.hidden = !more && lastChapter;
+    btn.textContent = more ? "下一小關" : "下一關";
+    document.getElementById("askbox").hidden = true;
+    document.getElementById("done").hidden = false;
+    showChances();
+    state.mode = "done";
+  }
+
+  function showFail() {
+    state.won = false;
+    state.expr = "miss";
+    document.getElementById("doneText").classList.add("fail");
+    setText("doneText", "機會用完了。");
+    setText("question", "機會用完了。");
+    setText("hint", "再玩會換一張新地圖。");
+    document.getElementById("btnNext").hidden = true;
+    document.getElementById("askbox").hidden = true;
+    document.getElementById("done").hidden = false;
+    showChances();
+    state.mode = "done";
+  }
+
+  function initLevel(id, shot, stageIndex) {
+    var chapter = chapterById(id);
+    var index = stageIndex || 0;
+    var level = buildStage(id, index);
+    state.screen = "play";
+    state.chapter = chapter;
+    state.stageIndex = index;
+    state.level = level;
+    state.view = computeView();
+    state.chances = level.chances;
+    state.won = false;
+    state.expr = "normal";
+    state.holdShot = false;
+    state.eatT = 0;
+    state.picked = null;
+    document.getElementById("doneText").classList.remove("fail");
+    document.getElementById("askbox").hidden = false;
+    document.getElementById("done").hidden = true;
+    document.getElementById("btnNext").hidden = false;
+    setText("levelname", levelLabel(chapter, index));
+    clearFlash();
+    state.c = level.start.c;
+    state.r = level.start.r;
+    state.face = { x: 0, y: 1 };
+    state.targetFace = { x: 0, y: 1 };
+    resizeCanvas();
+    if (shot === "eat") {
+      state.c = level.heart.c;
+      state.r = level.heart.r;
+      state.mode = "eat";
+      state.eatT = 420;
+      state.expr = "happy";
+      state.won = true;
+      state.holdShot = true;
+      setButtons(false);
+      showChances();
+      setText("question", "小志食到心心！");
+      setText("hint", "");
+    } else {
+      startAsk();
+      if (shot === "ask") state.holdShot = true;
+    }
+    render();
+    if (params.get("fitcheck")) writeFit();
+    if (params.get("sim")) runSim(params.get("sim"));
+  }
+
+  function updateFace(dt, instant) {
+    if (instant) {
+      state.face.x = state.targetFace.x;
+      state.face.y = state.targetFace.y;
+      return;
+    }
+    var k = 1 - Math.exp(-dt / 90);
+    state.face.x += (state.targetFace.x - state.face.x) * k;
+    state.face.y += (state.targetFace.y - state.face.y) * k;
+    var len = Math.hypot(state.face.x, state.face.y) || 1;
+    state.face.x /= len;
+    state.face.y /= len;
+  }
+
+  function update(dt) {
+    if (state.holdShot) return;
+    state.walkTime += dt;
+    if (state.mode === "walk") {
+      var a = state.points[state.seg];
+      var b = state.points[state.seg + 1];
+      if (!b) {
+        var done = state.walkDone;
+        state.walkDone = null;
+        if (done) done();
+        return;
+      }
+      state.targetFace = faceBetween(a, b);
+      updateFace(dt, true);
+      state.segT += dt;
+      var t = Math.min(1, state.segT / state.segDur);
+      state.c = a.c + (b.c - a.c) * t;
+      state.r = a.r + (b.r - a.r) * t;
+      if (t >= 1) {
+        state.seg += 1;
+        state.segT = 0;
+        state.c = b.c;
+        state.r = b.r;
+        if (!state.points[state.seg + 1]) {
+          var done2 = state.walkDone;
+          state.walkDone = null;
+          state.mode = "hold";
+          if (done2) done2();
+        }
+      }
+    } else if (state.mode === "turn") {
+      state.turnT += dt;
+      updateFace(dt, false);
+      var dot = state.face.x * state.targetFace.x + state.face.y * state.targetFace.y;
+      if (state.turnT > 520 && dot > 0.98) startAsk();
+    } else if (state.mode === "miss") {
+      state.missT += dt;
+      if (state.missT > 900) {
+        var back = state.returnPath;
+        state.returnPath = null;
+        state.expr = "normal";
+        beginWalk(back, startAsk);
+      }
+    } else if (state.mode === "bump") {
+      state.bumpT += dt;
+      updateFace(dt, false);
+      if (state.bumpT > 700) {
+        if (state.chances <= 0) showFail();
+        else startAsk();
+      }
+    } else if (state.mode === "eat") {
+      state.eatT += dt;
+      if (state.eatT > 980) showDone();
+    }
+  }
+
+  function writeFit() {
+    var log = document.getElementById("log");
+    var btns = [].map.call(document.querySelectorAll(".pad button"), function (b) {
+      var r = b.getBoundingClientRect();
+      return b.textContent + Math.round(r.left) + "-" + Math.round(r.right);
+    }).join(" ");
+    var back = document.getElementById("back").getBoundingClientRect();
+    var mute = document.getElementById("mute").getBoundingClientRect();
+    var q = document.getElementById("question").getBoundingClientRect();
+    log.hidden = false;
+    log.textContent = [
+      "doc " + document.documentElement.scrollWidth + "/" + document.documentElement.clientWidth,
+      "win " + window.innerWidth + "x" + window.innerHeight,
+      "mute " + Math.round(mute.left) + "-" + Math.round(mute.right),
+      "back " + Math.round(back.left) + "-" + Math.round(back.right),
+      "q " + Math.round(q.left) + "-" + Math.round(q.right) + " " + document.getElementById("question").textContent,
+      "btns " + btns,
+      "gutter " + Math.round(state.gutter) + " tile " + Math.round(state.tile)
+    ].join(" | ");
+  }
+
+  function pump(ms) {
+    var left = ms;
+    while (left > 0) {
+      update(Math.min(30, left));
+      left -= 30;
+    }
+  }
+
+  function runSim(kind) {
+    var guard = 0;
+    if (kind === "wrong" || kind === "fail") {
+      var diagonal = 1;
+      for (var d = 0; d < 8; d++) {
+        var sc = screenOf(d, state.level.northTurns);
+        if (DIRS[sc].dx !== 0 && DIRS[sc].dy !== 0) { diagonal = d; break; }
+      }
+      while (state.mode !== "done" && guard < (kind === "fail" ? 20 : 1)) {
+        guard += 1;
+        if (state.mode === "ask") choose(diagonal);
+        pump(900);
+        if (kind === "wrong") break;
+      }
+    } else if (kind === "wall") {
+      var names = routeNames(state.level);
+      var open = {};
+      names.forEach(function (name) {
+        DIRS.forEach(function (d, i) { if (d.name === name) open[i] = true; });
+      });
+      var wall = 0;
+      for (var i = 0; i < 8; i++) {
+        var screen = screenOf(i, state.level.northTurns);
+        var step = DIRS[screen];
+        if (step.dx !== 0 && step.dy !== 0) continue;
+        var path = movePath(state.c, state.r, step.dx, step.dy, state.level.extra, state.level.heart);
+        if (path.length < 2) { wall = i; break; }
+      }
+      choose(wall);
+      pump(1200);
+    } else {
+      var plan = routeNames(state.level).map(function (name) {
+        for (var i = 0; i < DIRS.length; i++) if (DIRS[i].name === name) return i;
+        return 0;
+      });
+      var step = 0;
+      while (state.mode !== "done" && guard < 40) {
+        guard += 1;
+        if (state.mode === "ask") {
+          choose(plan[step]);
+          step += 1;
+        }
+        pump(500);
+      }
+    }
+    document.getElementById("log").hidden = false;
+  }
+
+  function resizeCanvas() {
+    var rect = canvas.getBoundingClientRect();
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = Math.max(1, rect.width);
+    var h = Math.max(1, rect.height);
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    state.viewW = w;
+    state.viewH = h;
+  }
+
+  function fit() {
+    var view = state.view;
+    var worldW = view.maxC - view.minC;
+    var worldH = view.maxR - view.minR;
+    var gutter = 0;
+    if (state.level && state.level.where === "corner") {
+      gutter = Math.max(112, Math.min(156, state.viewW * 0.28));
+      if (state.viewW < 520) gutter = Math.max(104, Math.min(128, state.viewW * 0.32));
+    }
+    state.gutter = gutter;
+    var availW = Math.max(40, state.viewW - gutter);
+    var availH = state.viewH;
+    var tile = Math.min(availW / worldW, availH / worldH);
+    state.tile = tile;
+    var gridW = worldW * tile;
+    var gridH = worldH * tile;
+    state.originX = (availW - gridW) / 2;
+    state.originY = (availH - gridH) / 2;
+  }
+
+  function toPx(c, r) {
+    var view = state.view;
+    return {
+      x: state.originX + (c - view.minC) * state.tile,
+      y: state.originY + (r - view.minR) * state.tile
+    };
+  }
+
+  function roundRect(x, y, w, h, rad) {
+    var r = Math.min(rad, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function strokePoly(points, width, color) {
+    if (!points.length) return;
+    ctx.beginPath();
+    var p0 = toPx(points[0].c, points[0].r);
+    ctx.moveTo(p0.x, p0.y);
+    for (var i = 1; i < points.length; i++) {
+      var p = toPx(points[i].c, points[i].r);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+
+  function polylines() {
+    var exp = state.exp;
+    var lines = [exp.entrance];
+    exp.legs.forEach(function (leg) {
+      lines.push(leg.path);
+      Object.keys(leg.stubs).forEach(function (s) {
+        lines.push([leg.path[0]].concat(leg.stubs[s]));
+      });
+    });
+    return lines;
+  }
+
+  function drawChevron(a, b, alpha) {
+    var pa = toPx(a.c, a.r);
+    var pb = toPx(b.c, b.r);
+    var mx = pa.x + (pb.x - pa.x) * 0.62;
+    var my = pa.y + (pb.y - pa.y) * 0.62;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(Math.atan2(pb.y - pa.y, pb.x - pa.x));
+    var s = state.tile * 0.16;
+    ctx.beginPath();
+    ctx.moveTo(s, 0);
+    ctx.lineTo(-s * 0.8, s * 0.75);
+    ctx.lineTo(-s * 0.8, -s * 0.75);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(255,255,255," + alpha + ")";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHeartShape(x, y, size) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + size * 0.32);
+    ctx.bezierCurveTo(x - size * 0.95, y - size * 0.25, x - size * 0.45, y - size * 0.95, x, y - size * 0.42);
+    ctx.bezierCurveTo(x + size * 0.45, y - size * 0.95, x + size * 0.95, y - size * 0.25, x, y + size * 0.32);
+    ctx.closePath();
+    ctx.fillStyle = "#ff4d6d";
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, size * 0.08);
+    ctx.strokeStyle = "#c9184a";
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.6)";
+    ctx.beginPath();
+    ctx.ellipse(x - size * 0.22, y - size * 0.28, size * 0.14, size * 0.09, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawRose(x, y, radius, turns, withLabel) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "rgba(255,255,255,.94)";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#d5e0ea";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    for (var i = 0; i < 8; i++) {
+      var v = screenVec((turns + i) % 8);
+      var cardinal = i % 2 === 0;
+      var inner = radius * (cardinal ? 0.18 : 0.28);
+      var outer = radius * (i === 0 ? 0.92 : cardinal ? 0.78 : 0.48);
+      ctx.beginPath();
+      ctx.moveTo(v.x * inner, v.y * inner);
+      ctx.lineTo(v.x * outer, v.y * outer);
+      ctx.lineWidth = i === 0 ? Math.max(3, radius * 0.09) : cardinal ? Math.max(2, radius * 0.06) : 2;
+      ctx.strokeStyle = i === 0 ? "#e03131" : cardinal ? "#24507a" : "#90a4b8";
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (withLabel) drawNorthLabel(x, y, radius, turns);
+  }
+
+  function drawNorthLabel(x, y, radius, turns) {
+    var north = screenVec(turns);
+    var label = radius + Math.max(14, radius * 0.38);
+    var lx = x + north.x * label;
+    var ly = y + north.y * label;
+    ctx.font = "800 " + Math.round(Math.max(16, radius * 0.48)) + "px \"PingFang HK\", \"Heiti TC\", sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#fff";
+    ctx.strokeText("北", lx, ly);
+    ctx.fillStyle = "#e03131";
+    ctx.fillText("北", lx, ly);
+  }
+
+  function drawHero(x, y, tile, fx, fy, expr, bob) {
+    var s = tile * 0.72;
+    var px = -fy, py = fx;
+    var P = function (f, side) {
+      return [x + fx * f * s + px * side * s, y + bob + fy * f * s + py * side * s];
+    };
+    ctx.fillStyle = "rgba(40, 70, 50, .18)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + s * 0.34, s * 0.32, s * 0.13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    var body = P(-0.02, 0);
+    ctx.translate(body[0], body[1]);
+    ctx.rotate(Math.atan2(fx, -fy));
+    roundRect(-s * 0.26, -s * 0.2, s * 0.52, s * 0.4, s * 0.12);
+    ctx.fillStyle = "#f5c423";
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, s * 0.045);
+    ctx.strokeStyle = "#2a2a2a";
+    ctx.stroke();
+    ctx.fillStyle = "#3aaa55";
+    ctx.beginPath();
+    ctx.ellipse(0, s * 0.02, s * 0.07, s * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    [-1, 1].forEach(function (side) {
+      var boot = P(-0.24, side * 0.16);
+      ctx.fillStyle = "#f7f7f7";
+      ctx.beginPath();
+      ctx.ellipse(boot[0], boot[1], s * 0.09, s * 0.12, Math.atan2(fx, -fy), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#2a2a2a";
+      ctx.lineWidth = Math.max(1.5, s * 0.035);
+      ctx.stroke();
+    });
+
+    var head = P(0.2, 0);
+    ctx.fillStyle = "#1b1b1b";
+    ctx.beginPath();
+    ctx.arc(head[0] - fx * s * 0.03, head[1] - fy * s * 0.03, s * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#1b1b1b";
+    ctx.lineWidth = Math.max(1.5, s * 0.03);
+    ctx.stroke();
+    ctx.fillStyle = "#f7fbff";
+    ctx.beginPath();
+    ctx.arc(head[0] + fx * s * 0.06, head[1] + fy * s * 0.06, s * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    [-1, 1].forEach(function (side) {
+      var ex = head[0] + fx * s * 0.1 + px * side * s * 0.075;
+      var ey = head[1] + fy * s * 0.1 + py * side * s * 0.075;
+      ctx.fillStyle = expr === "miss" ? "#9ec9d6" : "#3ec6ff";
+      ctx.beginPath();
+      if (expr === "happy") {
+        ctx.strokeStyle = "#1aa7d9";
+        ctx.lineWidth = Math.max(1.5, s * 0.035);
+        ctx.beginPath();
+        ctx.arc(ex, ey + s * 0.02, s * 0.045, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+      } else {
+        ctx.ellipse(ex, ey, s * 0.045, expr === "miss" ? s * 0.03 : s * 0.06, Math.atan2(fx, -fy), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    ctx.strokeStyle = expr === "miss" ? "#d07070" : "#7aa0b8";
+    ctx.lineWidth = Math.max(1.4, s * 0.03);
+    ctx.beginPath();
+    var mx = head[0] + fx * s * 0.16;
+    var my = head[1] + fy * s * 0.16;
+    if (expr === "happy") {
+      ctx.arc(mx, my, s * 0.07, 0.15, Math.PI - 0.15);
+    } else if (expr === "miss") {
+      ctx.arc(mx, my + s * 0.08, s * 0.06, Math.PI + 0.3, Math.PI * 2 - 0.3);
+    } else {
+      ctx.arc(mx, my, s * 0.06, 0.25, Math.PI - 0.25);
+    }
+    ctx.stroke();
+
+    var ant = P(-0.02, -0.34);
+    ctx.strokeStyle = "#8d8d8d";
+    ctx.lineWidth = Math.max(1.5, s * 0.03);
+    ctx.beginPath();
+    ctx.moveTo(head[0] - fx * s * 0.08, head[1] - fy * s * 0.08);
+    ctx.lineTo(ant[0], ant[1]);
+    ctx.stroke();
+    ctx.fillStyle = "#3dd68c";
+    ctx.beginPath();
+    ctx.arc(ant[0], ant[1], s * 0.065, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#1b1b1b";
+    ctx.stroke();
+  }
+
+  function drawFrontMark(x, y, fx, fy) {
+    var tile = state.tile;
+    var px = -fy;
+    var py = fx;
+    var near = tile * 0.62;
+    var far = tile * 0.95;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.moveTo(fx * near, fy * near);
+    ctx.lineTo(fx * far, fy * far);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = Math.max(6, tile * 0.14);
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.strokeStyle = "#f08a24";
+    ctx.lineWidth = Math.max(3.5, tile * 0.08);
+    ctx.stroke();
+    var tipx = fx * (far + tile * 0.02);
+    var tipy = fy * (far + tile * 0.02);
+    ctx.beginPath();
+    ctx.moveTo(tipx + fx * tile * 0.2, tipy + fy * tile * 0.2);
+    ctx.lineTo(tipx + px * tile * 0.14, tipy + py * tile * 0.14);
+    ctx.lineTo(tipx - px * tile * 0.14, tipy - py * tile * 0.14);
+    ctx.closePath();
+    ctx.fillStyle = "#f08a24";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+    ctx.restore();
+    var lx = x + fx * tile * 0.78 + px * tile * 0.42;
+    var ly = y + fy * tile * 0.78 + py * tile * 0.42;
+    ctx.font = "800 " + Math.round(Math.max(14, tile * 0.34)) + "px \"PingFang HK\", \"Heiti TC\", sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#fff";
+    ctx.strokeText("前", lx, ly);
+    ctx.fillStyle = "#e06a10";
+    ctx.fillText("前", lx, ly);
+  }
+
+  function drawFloorTile(c, r) {
+    var p = toPx(c, r);
+    var t = state.tile;
+    var x = p.x - t * 0.5;
+    var y = p.y - t * 0.5;
+    ctx.fillStyle = (c + r) % 2 === 0 ? "#43a84c" : "#35943e";
+    ctx.fillRect(x, y, t + 0.5, t + 0.5);
+  }
+
+  function drawBlock(c, r) {
+    var p = toPx(c, r);
+    var t = state.tile;
+    var x = p.x - t * 0.46;
+    var y = p.y - t * 0.46;
+    var s = t * 0.92;
+    ctx.fillStyle = "#6f7888";
+    roundRect(x, y + t * 0.07, s, s, t * 0.1);
+    ctx.fill();
+    var g = ctx.createLinearGradient(x, y, x, y + s);
+    g.addColorStop(0, "#f7f9fc");
+    g.addColorStop(0.42, "#d7dee8");
+    g.addColorStop(1, "#b4bdcc");
+    ctx.fillStyle = g;
+    roundRect(x, y, s, s * 0.9, t * 0.1);
+    ctx.fill();
+    ctx.strokeStyle = "#98a2b3";
+    ctx.lineWidth = Math.max(1, t * 0.04);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.7)";
+    roundRect(x + s * 0.14, y + s * 0.1, s * 0.72, s * 0.16, t * 0.06);
+    ctx.fill();
+  }
+
+  function drawBrick(c, r) {
+    var p = toPx(c, r);
+    var t = state.tile;
+    var x = p.x - t * 0.46;
+    var y = p.y - t * 0.46;
+    var s = t * 0.92;
+    ctx.fillStyle = "#8a3d22";
+    roundRect(x, y + t * 0.07, s, s, t * 0.08);
+    ctx.fill();
+    var g = ctx.createLinearGradient(x, y, x, y + s);
+    g.addColorStop(0, "#f0a36a");
+    g.addColorStop(0.45, "#e07a3d");
+    g.addColorStop(1, "#c45c28");
+    ctx.fillStyle = g;
+    roundRect(x, y, s, s * 0.9, t * 0.08);
+    ctx.fill();
+    ctx.strokeStyle = "#f6d2b0";
+    ctx.lineWidth = Math.max(1, t * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(x + s * 0.08, y + s * 0.32);
+    ctx.lineTo(x + s * 0.92, y + s * 0.32);
+    ctx.moveTo(x + s * 0.08, y + s * 0.62);
+    ctx.lineTo(x + s * 0.92, y + s * 0.62);
+    ctx.moveTo(x + s * 0.5, y + s * 0.08);
+    ctx.lineTo(x + s * 0.5, y + s * 0.32);
+    ctx.moveTo(x + s * 0.28, y + s * 0.32);
+    ctx.lineTo(x + s * 0.28, y + s * 0.62);
+    ctx.moveTo(x + s * 0.72, y + s * 0.62);
+    ctx.lineTo(x + s * 0.72, y + s * 0.84);
+    ctx.stroke();
+  }
+
+  function legKind(i) {
+    if (i < state.legIndex) return "past";
+    if (i === state.legIndex) return "now";
+    return "next";
+  }
+
+  function render() {
+    if (!state.level || state.viewW < 2) return;
+    fit();
+    var tile = state.tile;
+    var w = state.viewW;
+    var h = state.viewH;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#2f7a38";
+    ctx.fillRect(0, 0, w, h);
+
+    for (var fr = 0; fr <= GRID; fr++) {
+      for (var fc = 0; fc <= GRID; fc++) {
+        if (!isBlock(fc, fr)) drawFloorTile(fc, fr);
+      }
+    }
+    for (var br = 0; br <= GRID; br++) {
+      for (var bc = 0; bc <= GRID; bc++) {
+        if (isExtra(bc, br)) drawBrick(bc, br);
+        else if (isBlock(bc, br)) drawBlock(bc, br);
+      }
+    }
+
+    var heartPt = toPx(state.level.heart.c, state.level.heart.r);
+    var heroPt = toPx(state.c, state.r);
+    var showHeart = !(state.mode === "done" && state.won);
+    if (showHeart) {
+      var bobH = Math.sin(state.walkTime / 220) * tile * 0.04;
+      var scale = 1;
+      var hx = heartPt.x;
+      var hy = heartPt.y + bobH;
+      if (state.mode === "eat" || (state.mode === "done" && state.eatT)) {
+        var k = Math.min(1, state.eatT / 800);
+        scale = 1 - k;
+        hx = heartPt.x + (heroPt.x - heartPt.x) * k;
+        hy = heartPt.y + (heroPt.y - heartPt.y) * k;
+      }
+      if (scale > 0.05) {
+        ctx.fillStyle = "rgba(255, 77, 109, .22)";
+        ctx.beginPath();
+        ctx.arc(hx, hy, tile * 0.42 * scale + tile * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+        drawHeartShape(hx, hy, tile * 0.34 * scale + tile * 0.02);
+      }
+    }
+
+    var bump = 0;
+    if (state.mode === "bump") bump = Math.sin(state.bumpT / 45) * tile * 0.12;
+    var fx = state.face.x;
+    var fy = state.face.y;
+    var drawX = heroPt.x + state.bumpVec.x * bump;
+    var drawY = heroPt.y + state.bumpVec.y * bump;
+    var heroBob = state.mode === "walk" ? Math.sin(state.walkTime / 80) * tile * 0.05 : 0;
+
+    if (state.level.where === "body") {
+      var radius = tile * 0.7;
+      drawRose(drawX, drawY, radius, state.level.northTurns, false);
+      drawHero(drawX, drawY, tile, fx, fy, state.expr, heroBob);
+      drawNorthLabel(drawX, drawY, radius, state.level.northTurns);
+    } else {
+      drawHero(drawX, drawY, tile, fx, fy, state.expr, heroBob);
+      var boxW = Math.min(state.gutter - 16, 148);
+      var boxH = boxW * 1.05;
+      var boxX = w - boxW - 8;
+      var boxY = 8;
+      ctx.save();
+      ctx.shadowColor = "rgba(31, 78, 140, .18)";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#fff";
+      roundRect(boxX, boxY, boxW, boxH, 16);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = "#d5e0ea";
+      ctx.lineWidth = 2;
+      roundRect(boxX, boxY, boxW, boxH, 16);
+      ctx.stroke();
+      ctx.fillStyle = "#1f4e8c";
+      ctx.font = "800 " + Math.round(Math.max(13, boxW * 0.12)) + "px \"PingFang HK\", \"Heiti TC\", sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("指南針", boxX + boxW / 2, boxY + boxH * 0.16);
+      var roseR = boxW * 0.28;
+      drawRose(boxX + boxW * 0.58, boxY + boxH * 0.62, roseR, state.level.northTurns, true);
+    }
+
+    if (state.mode === "done" || state.eatT > 700) {
+      for (var spark = 0; spark < 6; spark++) {
+        var ang = spark / 6 * Math.PI * 2 + 0.4;
+        var dist = tile * (0.35 + (state.eatT % 800) / 800 * 0.4);
+        drawHeartShape(heroPt.x + Math.cos(ang) * dist, heroPt.y + Math.sin(ang) * dist, tile * 0.08);
+      }
+    }
+  }
+
+  function loop(now) {
+    if (!lastTick) lastTick = now;
+    var dt = Math.min(34, now - lastTick);
+    lastTick = now;
+    if (state.screen === "play") {
+      resizeCanvas();
+      update(dt);
+      render();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function openLevel(id, stageIndex) {
+    menuEl.hidden = true;
+    playEl.hidden = false;
+    state.screen = "play";
+    requestAnimationFrame(function () {
+      resizeCanvas();
+      initLevel(id, null, stageIndex || 0);
+    });
+  }
+
+  var blank = document.createElement("option");
+  blank.value = "";
+  blank.textContent = "請選方向";
+  dirSelect.appendChild(blank);
+  DIRS.forEach(function (dir, i) {
+    var opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = dir.name;
+    dirSelect.appendChild(opt);
+  });
+  goBtn.addEventListener("click", function () {
+    if (dirSelect.value === "") {
+      setText("hint", "請先在選單選一個方向。");
+      return;
+    }
+    choose(+dirSelect.value);
+  });
+
+  document.querySelectorAll("button.level").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      blip(520, 0.06, "sine", 0.03);
+      openLevel(+btn.dataset.level);
+    });
+  });
+  document.getElementById("back").addEventListener("click", function () {
+    state.screen = "menu";
+    playEl.hidden = true;
+    menuEl.hidden = false;
+  });
+  document.getElementById("btnMenu").addEventListener("click", function () {
+    state.screen = "menu";
+    playEl.hidden = true;
+    menuEl.hidden = false;
+  });
+  document.getElementById("btnAgain").addEventListener("click", function () {
+    openLevel(state.chapter.id, state.stageIndex);
+  });
+  document.getElementById("btnNext").addEventListener("click", function () {
+    if (state.stageIndex + 1 < state.chapter.stageCount) openLevel(state.chapter.id, state.stageIndex + 1);
+    else openLevel(state.chapter.id + 1, 0);
+  });
+  document.getElementById("mute").addEventListener("click", function () {
+    muted = !muted;
+    this.textContent = muted ? "靜" : "聲";
+    this.setAttribute("aria-label", muted ? "開聲" : "關聲");
+  });
+  window.addEventListener("resize", function () {
+    if (state.screen === "play") resizeCanvas();
+  });
+
+  var report = params.get("selftest") === "1" ? selfTest() : "問題：沒有";
+  document.getElementById("testout").textContent = report;
+  if (params.get("selftest") === "1" || report.indexOf("問題：沒有") === -1 || report.indexOf("八個主要方向都有一步") === -1) {
+    if (params.get("selftest") === "1" || report.indexOf("問題：沒有") === -1) {
+      document.getElementById("testout").hidden = false;
+    }
+  }
+
+  var playId = params.get("play");
+  if (playId === "1" || playId === "2" || playId === "3") {
+    menuEl.hidden = true;
+    playEl.hidden = false;
+    var force = playEl.offsetHeight;
+    resizeCanvas();
+    var stageNo = +(params.get("stage") || "1");
+    initLevel(+playId, params.get("shot"), Math.max(0, stageNo - 1));
+    void force;
+  }
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

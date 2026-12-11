@@ -16,7 +16,11 @@
       "pre1"
     ],
     "math": [
-      "p4-math"
+      "p4-math",
+      "p4-class"
+    ],
+    "p4-class": [
+      "p4-l17"
     ],
     "pe": [
       "pe"
@@ -102,6 +106,9 @@
     "p4-math": [
       "times",
       "shapes"
+    ],
+    "p4-l17": [
+      "directions"
     ],
     "pe": [
       "grip"

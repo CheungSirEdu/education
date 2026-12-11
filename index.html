@@ -237,6 +237,8 @@
     const FOLDERS = [
       { id: "pre1", area: "pre1", title: "準小一入學", emoji: "🎒", blurb: "入學準備小遊戲" },
       { id: "p4-math", area: "math", title: "四年級數學", emoji: "➕", blurb: "乘數表同圖形拼砌" },
+      { id: "p4-class", area: "math", title: "四年班", emoji: "➕", blurb: "四年級" },
+      { id: "p4-l17", area: "math", parent: "p4-class", title: "第17課八個主要方向", emoji: "🧭", blurb: "看北，幫小志食心心" },
       { id: "pe", area: "pe", title: "體育", emoji: "💪", blurb: "手握力龍虎榜" },
       { id: "spaceplant", area: "sci", title: "種植太空植物", emoji: "🚀", blurb: "種植從太空帶回學校的種子或幼苗，拍照記錄生長。" },
       { id: "oneflower", area: "sci", title: "一人一花", emoji: "🌸", blurb: "全校每人一棵花，拍照記錄生長。" },
@@ -495,6 +497,19 @@
         play: "https://cheungsiredu.github.io/education/shapes/",
         qr: "qrs/shapes.png",
         noScore: true
+      },
+      {
+        id: "directions",
+        subject: "p4-l17",
+        type: "game",
+        emoji: "🧭",
+        blurb: "看十字上的北，選八個主要方向，幫小志食心心。",
+        title: "八個主要方向",
+        description: "四年級第17課。小志在方格地圖行走，要去食心心。每次地圖都不同。機會有限，右手邊會顯示還剩幾次。",
+        play: "https://cheungsiredu.github.io/education/directions/",
+        qr: "qrs/directions.png",
+        noScore: true,
+        playLabel: "立即遊玩"
       },
       {
         id: "grip",
