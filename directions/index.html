@@ -34,7 +34,7 @@
   }
   button { font-family: inherit; cursor: pointer; }
   button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-  #menu, #play {
+  #gate, #menu, #play {
     height: 100dvh;
     max-width: 100%;
     padding:
@@ -43,7 +43,40 @@
       max(12px, env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left));
   }
-  #menu { max-width: 720px; margin: 0 auto; overflow: auto; }
+  #gate, #menu { max-width: 720px; margin: 0 auto; overflow: auto; }
+  .gate-fields { display: grid; gap: 8px; margin-top: 4px; }
+  .gate-fields label { font-weight: 800; color: var(--accent); font-size: 16px; }
+  #classSelect, #studentNo, #gateGo {
+    width: 100%;
+    min-height: 52px;
+    border: 0;
+    border-radius: 14px;
+    font-size: 20px;
+    font-weight: 800;
+    touch-action: manipulation;
+  }
+  #classSelect, #studentNo {
+    background: #fff;
+    color: var(--accent);
+    padding: 0 12px;
+    box-shadow: 0 2px 0 #d5e0ea;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  #gateGo { background: var(--accent); color: #fff; }
+  .gate-msg { min-height: 1.4em; color: var(--bad); font-weight: 800; }
+  .who { margin: 8px 0 0; color: var(--accent); font-weight: 800; }
+  button.change {
+    width: 100%;
+    margin-top: 10px;
+    min-height: 48px;
+    border: 0;
+    border-radius: 12px;
+    background: #e8eef5;
+    color: var(--accent);
+    font-size: 16px;
+    font-weight: 800;
+  }
   .hero-card {
     background: var(--accent);
     color: #fff;
@@ -190,7 +223,7 @@
   #go { background: var(--accent); color: #fff; }
   #go:disabled, #dirSelect:disabled { opacity: .45; }
   #done { display: grid; gap: 8px; }
-  #done[hidden], #askbox[hidden], #menu[hidden], #play[hidden] { display: none !important; }
+  #done[hidden], #askbox[hidden], #gate[hidden], #menu[hidden], #play[hidden] { display: none !important; }
   #log, #testout {
     position: absolute;
     width: 1px;
@@ -226,12 +259,38 @@
     header.bar p { display: none; }
     #question { font-size: 16px; min-height: 0; margin-bottom: 4px; }
     #dirSelect, #go { min-height: 44px; font-size: 16px; border-radius: 10px; }
-    #menu { padding-top: 8px; }
+    #menu, #gate { padding-top: 8px; }
+    #gate .hero-card img { height: 64px; }
+    #classSelect, #studentNo, #gateGo { min-height: 44px; font-size: 16px; }
   }
 </style>
 </head>
 <body>
-  <div id="menu">
+  <div id="gate">
+    <div class="hero-card">
+      <img src="assets/boy.png" alt="小志" draggable="false">
+      <h1>八個主要方向</h1>
+      <p class="sub">四年級數學　第17課</p>
+    </div>
+    <div class="sheet">
+      <p>開始前請選擇班別，並輸入學號。無須填寫姓名。</p>
+      <div class="gate-fields">
+        <label for="classSelect">班別</label>
+        <select id="classSelect">
+          <option value="" selected>請選班別</option>
+          <option value="4A">4A</option>
+          <option value="4B">4B</option>
+          <option value="4C">4C</option>
+        </select>
+        <label for="studentNo">學號</label>
+        <input id="studentNo" type="text" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="done" placeholder="例如 12" aria-label="學號">
+        <p id="gateMsg" class="gate-msg"></p>
+        <button type="button" id="gateGo">開始</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="menu" hidden>
     <div class="hero-card">
       <img src="assets/boy.png" alt="小志" draggable="false">
       <h1>八個主要方向</h1>
@@ -241,6 +300,7 @@
       <p>小志在方格地圖裡行走，要去食心心。他自己選方向，行到哪裡就停在哪裡。</p>
       <p>每行一步用一次機會。撞牆也用一次。每次可以多行錯三次，路越長，機會越多。每次地圖都不同。</p>
       <p>看十字上的「北」，在選單選出方向，再按「行」。只有上下左右可以行，斜向是牆。</p>
+      <p class="who" id="who"></p>
       <div class="levels">
         <button class="level" type="button" data-level="1">
           <strong>第1關</strong>
@@ -255,6 +315,7 @@
           <span>要繞更遠　五個小關</span>
         </button>
       </div>
+      <button type="button" class="change" id="changeWho">更改班別或學號</button>
     </div>
   </div>
 
@@ -342,6 +403,7 @@
   var params = new URLSearchParams(location.search);
   var canvas = document.getElementById("board");
   var ctx = canvas.getContext("2d");
+  var gateEl = document.getElementById("gate");
   var menuEl = document.getElementById("menu");
   var playEl = document.getElementById("play");
   var dirSelect = document.getElementById("dirSelect");
@@ -1645,6 +1707,61 @@
     choose(+dirSelect.value);
   });
 
+  var classSelect = document.getElementById("classSelect");
+  var studentNo = document.getElementById("studentNo");
+  var gateMsg = document.getElementById("gateMsg");
+
+  function readWho() {
+    try {
+      var saved = JSON.parse(sessionStorage.getItem("directions-who") || "null");
+      if (saved && saved.className && saved.no) return saved;
+    } catch (err) {}
+    return null;
+  }
+
+  function showWho(who) {
+    document.getElementById("who").textContent = who.className + "　" + who.no + " 號";
+  }
+
+  function showGate() {
+    gateEl.hidden = false;
+    menuEl.hidden = true;
+    playEl.hidden = true;
+    state.screen = "gate";
+    var who = readWho();
+    if (who) {
+      classSelect.value = who.className;
+      studentNo.value = who.no;
+    }
+  }
+
+  function enterGame() {
+    var className = classSelect.value;
+    var no = String(studentNo.value || "").replace(/\D/g, "").replace(/^0+/, "");
+    studentNo.value = no;
+    if (!className) {
+      gateMsg.textContent = "請先選擇班別。";
+      return;
+    }
+    if (!no) {
+      gateMsg.textContent = "請輸入學號，只須數字。";
+      return;
+    }
+    var who = { className: className, no: no };
+    sessionStorage.setItem("directions-who", JSON.stringify(who));
+    gateMsg.textContent = "";
+    showWho(who);
+    gateEl.hidden = true;
+    menuEl.hidden = false;
+    state.screen = "menu";
+  }
+
+  document.getElementById("gateGo").addEventListener("click", enterGame);
+  studentNo.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") enterGame();
+  });
+  document.getElementById("changeWho").addEventListener("click", showGate);
+
   document.querySelectorAll("button.level").forEach(function (btn) {
     btn.addEventListener("click", function () {
       blip(520, 0.06, "sine", 0.03);
@@ -1687,6 +1804,7 @@
 
   var playId = params.get("play");
   if (playId === "1" || playId === "2" || playId === "3") {
+    gateEl.hidden = true;
     menuEl.hidden = true;
     playEl.hidden = false;
     var force = playEl.offsetHeight;
@@ -1694,6 +1812,13 @@
     var stageNo = +(params.get("stage") || "1");
     initLevel(+playId, params.get("shot"), Math.max(0, stageNo - 1));
     void force;
+  } else {
+    var savedWho = readWho();
+    if (savedWho) {
+      showWho(savedWho);
+      gateEl.hidden = true;
+      menuEl.hidden = false;
+    }
   }
 
   requestAnimationFrame(loop);
