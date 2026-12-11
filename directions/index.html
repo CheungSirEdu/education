@@ -155,13 +155,21 @@
   header.bar p { margin: 2px 0 0; color: #f8f1d8; font-weight: 650; font-size: 13px; line-height: 1.35; }
   .head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
   #step {
-    margin: 0 0 2px;
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.28em;
+    margin: 0 0 8px;
+    padding: 6px 14px 8px;
+    border: 3px solid var(--accent);
+    border-radius: 12px;
+    background: #fff;
     font-size: clamp(22px, 5vw, 30px);
     font-weight: 800;
     color: var(--accent);
     line-height: 1.2;
   }
-  #step.low { color: var(--bad); }
+  #step .n { color: var(--bad); }
   .head-actions button, #done button, .ghost {
     border: 0;
     background: rgba(255,255,255,.16);
@@ -333,7 +341,7 @@
     <div class="play-main">
       <div class="board-wrap"><canvas id="board"></canvas></div>
       <div class="panel">
-        <p id="step">還有 5 次機會</p>
+        <p id="step">還有 <span class="n">5</span> 次機會</p>
         <p id="levelname"></p>
         <p id="hint"></p>
         <p id="question"></p>
@@ -902,8 +910,13 @@
   function showChances() {
     var n = Math.max(0, state.chances);
     var el = document.getElementById("step");
-    el.textContent = "還有 " + n + " 次機會";
-    el.classList.toggle("low", n <= 2);
+    el.textContent = "";
+    el.appendChild(document.createTextNode("還有"));
+    var num = document.createElement("span");
+    num.className = "n";
+    num.textContent = String(n);
+    el.appendChild(num);
+    el.appendChild(document.createTextNode("次機會"));
   }
 
   function startAsk() {
