@@ -443,7 +443,6 @@
         <p>四年級數學　第17課</p>
       </div>
       <div class="head-actions">
-        <button type="button" id="mute" aria-label="開關聲音">聲</button>
         <button type="button" id="back">選關</button>
       </div>
     </header>
@@ -1295,13 +1294,11 @@
       return b.textContent + Math.round(r.left) + "-" + Math.round(r.right);
     }).join(" ");
     var back = document.getElementById("back").getBoundingClientRect();
-    var mute = document.getElementById("mute").getBoundingClientRect();
     var q = document.getElementById("question").getBoundingClientRect();
     log.hidden = false;
     log.textContent = [
       "doc " + document.documentElement.scrollWidth + "/" + document.documentElement.clientWidth,
       "win " + window.innerWidth + "x" + window.innerHeight,
-      "mute " + Math.round(mute.left) + "-" + Math.round(mute.right),
       "back " + Math.round(back.left) + "-" + Math.round(back.right),
       "q " + Math.round(q.left) + "-" + Math.round(q.right) + " " + document.getElementById("question").textContent,
       "btns " + btns,
@@ -2329,11 +2326,6 @@
   document.getElementById("btnNext").addEventListener("click", function () {
     if (state.stageIndex + 1 < state.chapter.stageCount) openLevel(state.chapter.id, state.stageIndex + 1);
     else openLevel(state.chapter.id + 1, 0);
-  });
-  document.getElementById("mute").addEventListener("click", function () {
-    muted = !muted;
-    this.textContent = muted ? "靜" : "聲";
-    this.setAttribute("aria-label", muted ? "開聲" : "關聲");
   });
   window.addEventListener("resize", function () {
     if (state.screen === "play") resizeCanvas();
