@@ -164,7 +164,7 @@
     #writeBox { align-items: center; }
   }
   .write-pad {
-    width: min(560px, 100%);
+    width: min(720px, 100%);
     max-height: 100%;
     overflow: auto;
   }
@@ -184,8 +184,33 @@
     line-height: 1.2;
   }
   .dialog.write-pad p.write-draft.empty { font-size: 16px; letter-spacing: 0; color: #9a7b62; font-weight: 800; }
-  .hand-box { width: min(100%, 48vh, 420px); margin: 0 auto; }
-  #handCanvas {
+  .hand-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+  }
+  .hand-slot {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 120px;
+    max-width: min(280px, max(120px, calc(100dvh - 460px)));
+    container-type: inline-size;
+  }
+  .hand-row[data-count="1"] .hand-slot {
+    flex-basis: 100%;
+    max-width: min(420px, 48vh);
+  }
+  .hand-row[data-count="3"] .hand-slot,
+  .hand-row[data-count="4"] .hand-slot,
+  .hand-row[data-count="5"] .hand-slot,
+  .hand-row[data-count="6"] .hand-slot {
+    flex: 0 1 calc(50% - 8px);
+    max-width: min(220px, max(100px, calc((100dvh - 340px) / 2)));
+  }
+  .hand-slot canvas {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
@@ -195,6 +220,19 @@
     touch-action: none;
     display: block;
   }
+  .hand-slot.on canvas { border-color: #1b7f4e; box-shadow: 0 0 0 3px #1b7f4e; }
+  .hand-slot .slot-char {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: min(42cqw, 88px);
+    font-weight: 900;
+    line-height: 1;
+    pointer-events: none;
+  }
+  .hand-slot.picked .slot-char { display: flex; }
   .dialog.write-pad p.write-hint {
     margin: 8px 0 4px;
     font-size: 16px;
@@ -236,7 +274,17 @@
     font-size: 20px;
   }
   @media (max-height: 520px) {
-    .hand-box { width: min(100%, 26vh, 150px); }
+    .hand-slot {
+      min-width: 0;
+      flex: 0 1 calc(50% - 8px);
+      max-width: min(42%, max(84px, calc(100dvh - 330px)));
+    }
+    .hand-row[data-count="3"] .hand-slot,
+    .hand-row[data-count="4"] .hand-slot,
+    .hand-row[data-count="5"] .hand-slot,
+    .hand-row[data-count="6"] .hand-slot {
+      max-width: min(46%, max(88px, calc((100dvh - 220px) / 2)));
+    }
     .dialog.write-pad { padding: 8px 10px; }
     .dialog.write-pad p.write-draft { min-height: 36px; margin: 4px 0; font-size: 22px; }
     .dialog.write-pad p.write-hint { margin: 2px 0; }
@@ -727,8 +775,8 @@
       <button type="button" id="writeClose">關閉</button>
     </div>
     <p class="write-draft empty" id="writeDraft">寫好的字會顯示在這裏</p>
-    <div class="hand-box"><canvas id="handCanvas" width="300" height="300" tabindex="0" aria-label="手寫格"></canvas></div>
-    <p class="write-hint" id="writeHint">在格內寫一個字，再點選正確的字。</p>
+    <div class="hand-row" id="handSlots"></div>
+    <p class="write-hint" id="writeHint">在亮起的格寫一個字，再點選正確的字。</p>
     <div class="write-cands" id="writeCands"></div>
     <div class="write-tools">
       <button type="button" id="writeUndo">刪一筆</button>
@@ -1292,18 +1340,19 @@
   });
 
   var WRITE_TRAD = { "温": "溫", "凉": "涼", "热": "熱", "阳": "陽", "阴": "陰", "云": "雲" };
-  var handDraft = "";
-  var handStrokes = [];
-  var handCurrent = null;
+  var handCells = [];
+  var handActive = 0;
+  var handDrawCell = null;
   var handDrawing = false;
   var handToken = 0;
   var handTimer = null;
+  var HAND_HINT = "在亮起的格寫一個字，再點選正確的字。";
 
   function hideWriteBox() {
     clearTimeout(handTimer);
     handToken++;
     handDrawing = false;
-    handCurrent = null;
+    handDrawCell = null;
     document.getElementById("writeBox").hidden = true;
   }
 
@@ -1405,10 +1454,36 @@
     }).sort(function (a, b) { return a.score - b.score; }).slice(0, 6).map(function (item) { return item.ch; });
   }
 
+  function answerLen() {
+    var text = "";
+    var i;
+    for (i = 0; i < WORDS.length; i++) {
+      if (WORDS[i].id === weather) text = WORDS[i].text;
+    }
+    var n = Array.from(text).length;
+    if (n < 1) n = 1;
+    if (n > 6) n = 6;
+    return n;
+  }
+
   function paintDraft() {
     var box = document.getElementById("writeDraft");
-    box.textContent = handDraft || "寫好的字會顯示在這裏";
-    box.classList.toggle("empty", !handDraft);
+    if (!handCells.length) {
+      box.textContent = "寫好的字會顯示在這裏";
+      box.classList.add("empty");
+      return;
+    }
+    box.textContent = handCells.map(function (cell) { return cell.ch || "＿"; }).join("");
+    box.classList.remove("empty");
+  }
+
+  function setActive(index) {
+    if (index < 0) index = 0;
+    if (index > handCells.length - 1) index = handCells.length - 1;
+    handActive = index;
+    handCells.forEach(function (cell, i) {
+      cell.slot.classList.toggle("on", i === index);
+    });
   }
 
   function showCands(chars) {
@@ -1419,28 +1494,41 @@
       btn.type = "button";
       btn.textContent = ch;
       btn.addEventListener("click", function () {
-        if (Array.from(handDraft).length >= 12) return;
-        handDraft += ch;
-        handStrokes = [];
-        handCurrent = null;
+        var cell = handCells[handActive];
+        if (!cell) return;
+        cell.ch = ch;
+        cell.strokes = [];
+        cell.current = null;
+        cell.slot.classList.add("picked");
+        cell.label.textContent = ch;
+        handDrawing = false;
+        handDrawCell = null;
         handToken++;
         clearTimeout(handTimer);
-        paintDraft();
+        drawCell(cell);
         showCands([]);
-        document.getElementById("writeHint").textContent = "在格內寫一個字，再點選正確的字。";
-        drawHand();
+        paintDraft();
+        var next = -1;
+        var i;
+        for (i = 0; i < handCells.length; i++) {
+          if (!handCells[i].ch) { next = i; break; }
+        }
+        if (next >= 0) setActive(next);
+        document.getElementById("writeHint").textContent = next >= 0 ? HAND_HINT : "按完成送出答案。";
       });
       box.appendChild(btn);
     });
   }
 
-  function drawHand() {
-    var canvas = document.getElementById("handCanvas");
+  function drawCell(cell) {
+    var canvas = cell.canvas;
     var ctx = canvas.getContext("2d");
     var w = canvas.width;
     var h = canvas.height;
+    if (w < 2 || h < 2) return;
     var dpr = w / Math.max(canvas.clientWidth, 1);
     ctx.clearRect(0, 0, w, h);
+    if (cell.ch) return;
     ctx.save();
     ctx.strokeStyle = "#efdfcf";
     ctx.lineWidth = 2 * dpr;
@@ -1459,7 +1547,7 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#1a1a1a";
-    var ink = handCurrent ? handStrokes.concat([handCurrent]) : handStrokes;
+    var ink = cell.current ? cell.strokes.concat([cell.current]) : cell.strokes;
     ink.forEach(function (stroke) {
       if (!stroke.length) return;
       ctx.beginPath();
@@ -1470,10 +1558,10 @@
     });
   }
 
-  function resizeHand() {
-    var canvas = document.getElementById("handCanvas");
+  function resizeCell(cell) {
+    var canvas = cell.canvas;
     var rect = canvas.getBoundingClientRect();
-    if (rect.width < 20) return;
+    if (rect.width < 20 || rect.height < 20) return;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var w = Math.max(1, Math.round(rect.width * dpr));
     var h = Math.max(1, Math.round(rect.height * dpr));
@@ -1481,25 +1569,34 @@
       canvas.width = w;
       canvas.height = h;
     }
-    drawHand();
+    drawCell(cell);
   }
 
-  function pointOf(event) {
-    var rect = document.getElementById("handCanvas").getBoundingClientRect();
+  function resizeHand() {
+    handCells.forEach(resizeCell);
+  }
+
+  function pointOf(event, canvas) {
+    var rect = canvas.getBoundingClientRect();
     return [event.clientX - rect.left, event.clientY - rect.top];
   }
 
   function recognizeHand() {
-    var strokes = handStrokes.map(function (s) { return s.map(function (p) { return p.slice(); }); });
+    var cell = handCells[handActive];
+    if (!cell || cell.ch) {
+      showCands([]);
+      return;
+    }
+    var strokes = cell.strokes.map(function (s) { return s.map(function (p) { return p.slice(); }); });
     if (!strokes.length) {
       showCands([]);
-      document.getElementById("writeHint").textContent = "在格內寫一個字，再點選正確的字。";
+      document.getElementById("writeHint").textContent = HAND_HINT;
       return;
     }
     var token = ++handToken;
     document.getElementById("writeHint").textContent = "辨識中……";
-    var width = Math.max(1, Math.round(document.getElementById("handCanvas").clientWidth));
-    var height = Math.max(1, Math.round(document.getElementById("handCanvas").clientHeight));
+    var width = Math.max(1, Math.round(cell.canvas.clientWidth));
+    var height = Math.max(1, Math.round(cell.canvas.clientHeight));
     var ink = strokes.map(function (stroke) {
       var xs = [], ys = [], ts = [];
       stroke.forEach(function (p, i) {
@@ -1519,6 +1616,7 @@
     function finish(chars) {
       clearTimeout(timer);
       if (token !== handToken || document.getElementById("writeBox").hidden) return;
+      if (handCells[handActive] !== cell || cell.ch) return;
       localHand(strokes).forEach(function (ch) {
         ch = WRITE_TRAD[ch] || ch;
         if (chars.indexOf(ch) < 0) chars.push(ch);
@@ -1547,90 +1645,159 @@
     }).catch(function () { finish([]); });
   }
 
+  function bindSlot(cell) {
+    var canvas = cell.canvas;
+    canvas.addEventListener("pointerdown", function (event) {
+      if (event.button != null && event.button !== 0) return;
+      event.preventDefault();
+      var idx = handCells.indexOf(cell);
+      setActive(idx);
+      if (cell.ch) {
+        cell.ch = "";
+        cell.slot.classList.remove("picked");
+        cell.label.textContent = "";
+        paintDraft();
+      }
+      try { canvas.setPointerCapture(event.pointerId); } catch (err) {}
+      clearTimeout(handTimer);
+      handToken++;
+      showCands([]);
+      handDrawing = true;
+      handDrawCell = cell;
+      cell.current = [pointOf(event, canvas)];
+      document.getElementById("writeHint").textContent = HAND_HINT;
+      drawCell(cell);
+    });
+    canvas.addEventListener("pointermove", function (event) {
+      if (!handDrawing || handDrawCell !== cell) return;
+      event.preventDefault();
+      var extra = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+      (extra.length ? extra : [event]).forEach(function (item) { cell.current.push(pointOf(item, canvas)); });
+      drawCell(cell);
+    });
+    function finishStroke(event) {
+      if (!handDrawing || handDrawCell !== cell) return;
+      if (event) event.preventDefault();
+      var stroke = cell.current || [];
+      handDrawing = false;
+      handDrawCell = null;
+      cell.current = null;
+      var len = 0;
+      var i;
+      for (i = 1; i < stroke.length; i++) len += Math.hypot(stroke[i][0] - stroke[i - 1][0], stroke[i][1] - stroke[i - 1][1]);
+      if (len >= 8) cell.strokes.push(stroke);
+      drawCell(cell);
+      clearTimeout(handTimer);
+      if (cell.strokes.length && handCells[handActive] === cell) handTimer = setTimeout(recognizeHand, 550);
+      else if (handCells[handActive] === cell) showCands([]);
+    }
+    canvas.addEventListener("pointerup", finishStroke);
+    canvas.addEventListener("pointercancel", finishStroke);
+  }
+
+  function buildSlots() {
+    var row = document.getElementById("handSlots");
+    var n = answerLen();
+    row.innerHTML = "";
+    row.setAttribute("data-count", String(n));
+    handCells = [];
+    var i;
+    for (i = 0; i < n; i++) {
+      var slot = document.createElement("div");
+      slot.className = "hand-slot";
+      var canvas = document.createElement("canvas");
+      canvas.setAttribute("aria-label", "第" + (i + 1) + "個字");
+      var label = document.createElement("span");
+      label.className = "slot-char";
+      slot.appendChild(canvas);
+      slot.appendChild(label);
+      row.appendChild(slot);
+      var cell = { slot: slot, canvas: canvas, label: label, strokes: [], current: null, ch: "" };
+      handCells.push(cell);
+      bindSlot(cell);
+    }
+    setActive(0);
+  }
+
   function openWrite() {
     if (hearing) {
       micStop = true;
       try { hearing.stop(); } catch (err) {}
     }
-    handDraft = document.getElementById("word").value || "";
-    handStrokes = [];
-    handCurrent = null;
     handDrawing = false;
+    handDrawCell = null;
     handToken++;
     clearTimeout(handTimer);
-    document.getElementById("writeHint").textContent = "在格內寫一個字，再點選正確的字。";
+    buildSlots();
+    document.getElementById("writeHint").textContent = HAND_HINT;
     paintDraft();
     showCands([]);
     document.getElementById("writeBox").hidden = false;
-    requestAnimationFrame(resizeHand);
+    requestAnimationFrame(function () {
+      resizeHand();
+      requestAnimationFrame(resizeHand);
+    });
   }
 
-  var handCanvas = document.getElementById("handCanvas");
-  handCanvas.addEventListener("pointerdown", function (event) {
-    if (event.button != null && event.button !== 0) return;
-    event.preventDefault();
-    try { handCanvas.setPointerCapture(event.pointerId); } catch (err) {}
-    clearTimeout(handTimer);
-    handToken++;
-    handDrawing = true;
-    handCurrent = [pointOf(event)];
-    drawHand();
-  });
-  handCanvas.addEventListener("pointermove", function (event) {
-    if (!handDrawing) return;
-    event.preventDefault();
-    var extra = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
-    (extra.length ? extra : [event]).forEach(function (item) { handCurrent.push(pointOf(item)); });
-    drawHand();
-  });
-  function finishStroke(event) {
-    if (!handDrawing) return;
-    if (event) event.preventDefault();
-    var stroke = handCurrent || [];
-    handDrawing = false;
-    handCurrent = null;
-    var len = 0;
-    var i;
-    for (i = 1; i < stroke.length; i++) len += Math.hypot(stroke[i][0] - stroke[i - 1][0], stroke[i][1] - stroke[i - 1][1]);
-    if (len >= 8) handStrokes.push(stroke);
-    drawHand();
-    clearTimeout(handTimer);
-    if (handStrokes.length) handTimer = setTimeout(recognizeHand, 550);
-    else showCands([]);
-  }
-  handCanvas.addEventListener("pointerup", finishStroke);
-  handCanvas.addEventListener("pointercancel", finishStroke);
   document.getElementById("handBtn").addEventListener("click", openWrite);
   document.getElementById("writeUndo").addEventListener("click", function () {
-    handStrokes.pop();
+    var cell = handCells[handActive];
+    if (!cell || cell.ch) return;
+    cell.strokes.pop();
+    cell.current = null;
     handToken++;
     clearTimeout(handTimer);
-    drawHand();
-    if (handStrokes.length) handTimer = setTimeout(recognizeHand, 200);
+    drawCell(cell);
+    if (cell.strokes.length) handTimer = setTimeout(recognizeHand, 200);
     else {
       showCands([]);
-      document.getElementById("writeHint").textContent = "在格內寫一個字，再點選正確的字。";
+      document.getElementById("writeHint").textContent = HAND_HINT;
     }
   });
   document.getElementById("writeRedraw").addEventListener("click", function () {
-    handStrokes = [];
-    handCurrent = null;
+    var cell = handCells[handActive];
+    if (!cell || cell.ch) return;
+    cell.strokes = [];
+    cell.current = null;
     handToken++;
     clearTimeout(handTimer);
     showCands([]);
-    document.getElementById("writeHint").textContent = "在格內寫一個字，再點選正確的字。";
-    drawHand();
+    document.getElementById("writeHint").textContent = HAND_HINT;
+    drawCell(cell);
   });
   document.getElementById("writeBack").addEventListener("click", function () {
-    handDraft = Array.from(handDraft).slice(0, -1).join("");
-    paintDraft();
+    var i;
+    for (i = handCells.length - 1; i >= 0; i--) {
+      if (!handCells[i].ch) continue;
+      handCells[i].ch = "";
+      handCells[i].strokes = [];
+      handCells[i].current = null;
+      handCells[i].slot.classList.remove("picked");
+      handCells[i].label.textContent = "";
+      handToken++;
+      clearTimeout(handTimer);
+      showCands([]);
+      setActive(i);
+      drawCell(handCells[i]);
+      paintDraft();
+      document.getElementById("writeHint").textContent = HAND_HINT;
+      return;
+    }
   });
   document.getElementById("writeClose").addEventListener("click", hideWriteBox);
   document.getElementById("writeBox").addEventListener("click", function (e) {
     if (e.target.id === "writeBox") hideWriteBox();
   });
   document.getElementById("writeDone").addEventListener("click", function () {
-    var text = handDraft;
+    var i;
+    for (i = 0; i < handCells.length; i++) {
+      if (!handCells[i].ch) {
+        setActive(i);
+        document.getElementById("writeHint").textContent = "請寫完每一格，再按完成。";
+        return;
+      }
+    }
+    var text = handCells.map(function (cell) { return cell.ch; }).join("");
     hideWriteBox();
     document.getElementById("word").value = text;
     if (text) checkWord(text);
