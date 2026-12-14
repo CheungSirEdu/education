@@ -3692,6 +3692,17 @@
     const del = $("lightDel");
     if (del) del.onclick = function (ev) { ev.stopPropagation(); deleteFlowerPhoto(r); };
   }
+  function compareFlowerPhotos(a, b) {
+    const ca = FLOWER_CLASSES.indexOf(a.klass);
+    const cb = FLOWER_CLASSES.indexOf(b.klass);
+    if (ca !== cb) return (ca < 0 ? 99 : ca) - (cb < 0 ? 99 : cb);
+    const no = Number(a.no) - Number(b.no);
+    if (no) return no;
+    const da = a.dayNum || beanDayOrder(a.day);
+    const db = b.dayNum || beanDayOrder(b.day);
+    if (da !== db) return da - db;
+    return String(a.ymd || "").localeCompare(String(b.ymd || ""));
+  }
   function renderFlower() {
     if (!$("flowerMain")) return;
     renderFlowerChips();
@@ -3703,12 +3714,7 @@
         <div class="pills">${missing.map(c => `<span class="pill">${esc(c)}</span>`).join("") || `<p class="empty">這範圍的班別已經交過相片。</p>`}</div>`;
       return;
     }
-    const photos = flowerLive(state.flowerRecords).filter(flowerMatch).filter(flowerHasPhoto).slice().sort((a, b) => {
-      const ca = FLOWER_CLASSES.indexOf(a.klass), cb = FLOWER_CLASSES.indexOf(b.klass);
-      if (ca !== cb) return (ca < 0 ? 99 : ca) - (cb < 0 ? 99 : cb);
-      if (Number(a.no) !== Number(b.no)) return Number(a.no) - Number(b.no);
-      return String(a.ymd).localeCompare(String(b.ymd));
-    });
+    const photos = flowerLive(state.flowerRecords).filter(flowerMatch).filter(flowerHasPhoto).slice().sort(compareFlowerPhotos);
     if (!photos.length) {
       $("flowerMain").innerHTML = editBanner() + `<p class="empty">暫時未有紀錄。請學生儲存後，撳「重新整理」。</p>`;
       return;
@@ -3746,7 +3752,7 @@
   }
   function exportFlowerExcel() {
     const headers = ["班別", "學號", "第幾日", "日期", "生長情況", "觀察", "相片"];
-    const rows = flowerLive(state.flowerRecords).filter(flowerMatch).map(r => [
+    const rows = flowerLive(state.flowerRecords).filter(flowerMatch).slice().sort(compareFlowerPhotos).map(r => [
       r.klass, r.no, r.day, r.ymd, r.stage, r.note, flowerHasPhoto(r) ? "有" : "無"
     ]);
     downloadExcel("一人一花紀錄-" + state.today, headers, rows);
@@ -3765,7 +3771,7 @@
     }
   }
   async function downloadFlowerPhotos() {
-    const list = flowerLive(state.flowerRecords).filter(flowerMatch).filter(flowerHasPhoto);
+    const list = flowerLive(state.flowerRecords).filter(flowerMatch).filter(flowerHasPhoto).slice().sort(compareFlowerPhotos);
     if (!list.length) { toast("這個範圍未有相片"); return; }
     const btn = $("flowerDownload");
     if (btn) btn.disabled = true;
