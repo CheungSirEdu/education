@@ -56,7 +56,8 @@
       "culture"
     ],
     "afterschool": [
-      "afterschool"
+      "afterschool",
+      "flea4c"
     ]
   },
   "items": {
@@ -124,6 +125,10 @@
     "afterschool": [
       "flea-buy",
       "flea"
+    ],
+    "flea4c": [
+      "flea4c-buy",
+      "flea4c"
     ]
   },
   "labels": {

@@ -231,7 +231,7 @@
       { id: "bett", title: "BETT SHOW", emoji: "🇬🇧", blurb: "英國遊學團", href: "bett/?v=20261024c" },
       { id: "media", title: "傳媒", emoji: "📰", blurb: "漂移車、滑板、摩擦力訪問", href: "media/" },
       { id: "culture", title: "中華文化", emoji: "🏮", blurb: "鄉村豐收圖", subject: "culture" },
-      { id: "afterschool", title: "課後活動", emoji: "🛍️", blurb: "第二學段跳蚤市場", note: "請選擇活動。" }
+      { id: "afterschool", title: "課後活動", emoji: "🛍️", blurb: "第二學段跳蚤市場、4C班跳蚤市場", note: "請選擇活動。" }
     ];
 
     const FOLDERS = [
@@ -258,7 +258,8 @@
       { id: "p5-ict", area: "ict", title: "五年級資訊科技", emoji: "🖥️", blurb: "教材即將推出" },
       { id: "lang", area: "lang", title: "外語", emoji: "🗣️", blurb: "日文、法文、韓文小學堂" },
       { id: "culture", area: "culture", title: "中華文化", emoji: "🏮", blurb: "鄉村豐收圖" },
-      { id: "afterschool", area: "afterschool", title: "第二學段跳蚤市場", emoji: "🛍️", blurb: "買家前台、賣家後台" }
+      { id: "afterschool", area: "afterschool", title: "第二學段跳蚤市場", emoji: "🛍️", blurb: "買家前台、賣家後台" },
+      { id: "flea4c", area: "afterschool", title: "4C班跳蚤市場", emoji: "🛍️", blurb: "買家前台、賣家後台" }
     ];
 
     const ITEMS = [
@@ -600,6 +601,34 @@
         description: "第二學段實戰跳蚤市場。進入自己的攤檔，放上貨品相片、積分和海報。",
         play: "https://cheungsiredu.github.io/education/flea/",
         qr: "qrs/flea.png",
+        qrCaption: "請用相機掃描二維碼即可進入賣家後台。",
+        noScore: true,
+        playLabel: "進入後台"
+      },
+      {
+        id: "flea4c-buy",
+        subject: "flea4c",
+        type: "game",
+        emoji: "🗳️",
+        blurb: "選擇班別和學號，查看攤檔，然後投票。",
+        title: "買家前台",
+        description: "4C 和 5B 用 30 積分投票。張老師的例子只可以睇，不能投票。",
+        play: "https://cheungsiredu.github.io/education/flea4c/shop.html",
+        qr: "qrs/flea4c-shop.png",
+        qrCaption: "請用相機掃描二維碼即可進入買家前台。",
+        noScore: true,
+        playLabel: "進入前台"
+      },
+      {
+        id: "flea4c",
+        subject: "flea4c",
+        type: "game",
+        emoji: "🏪",
+        blurb: "進入自己的攤檔，放上貨品相片、積分和海報。",
+        title: "賣家後台",
+        description: "4C班跳蚤市場。進入自己的攤檔，放上貨品相片、積分和海報。",
+        play: "https://cheungsiredu.github.io/education/flea4c/",
+        qr: "qrs/flea4c.png",
         qrCaption: "請用相機掃描二維碼即可進入賣家後台。",
         noScore: true,
         playLabel: "進入後台"
