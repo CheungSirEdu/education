@@ -7,12 +7,12 @@ const ROSTER = [
   { klass: "4A", no: "12", name: "吳馨悦" },
   { klass: "4A", no: "13", name: "蘇凱楓" },
   { klass: "4B", no: "1", name: "蔡尚芝" },
-  { klass: "4B", no: "2", name: "陳卓豐" },
   { klass: "4B", no: "4", name: "鄭雅渟" },
   { klass: "4B", no: "12", name: "梁凱銘" },
   { klass: "4B", no: "13", name: "石傑丞" },
   { klass: "4C", no: "6", name: "鄭愷桐" },
   { klass: "4C", no: "9", name: "甘子墨" },
+  { klass: "4C", no: "20", name: "陳卓豐" },
 ].map((student) => ({ ...student, id: student.klass + "|" + student.no }));
 
 const TEACHER = {
