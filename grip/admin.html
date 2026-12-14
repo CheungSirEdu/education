@@ -2443,7 +2443,7 @@
   }
   function exportBeanExcel() {
     const headers = ["班別", "學號", "姓名", "第幾日", "生長情況", "觀察", "相片"];
-    const rows = beanLive(state.beanRecords).filter(beanMatch).map(r => [
+    const rows = beanLive(state.beanRecords).filter(beanMatch).slice().sort(compareBeanPhotos).map(r => [
       r.klass, r.no, beanName(r), r.day, r.stage,
       String(r.note || "").replace(/IMG:[A-Za-z0-9]+/g, "").replace(/📷https?:\/\/\S+/g, "").trim(),
       beanHasPhoto(r) ? "有" : "無"
@@ -2779,7 +2779,7 @@
     }
   }
   async function downloadBeanPhotos() {
-    const list = beanLive(state.beanRecords).filter(beanMatch).filter(r => beanClearUrl(r));
+    const list = beanLive(state.beanRecords).filter(beanMatch).filter(r => beanClearUrl(r)).slice().sort(compareBeanPhotos);
     if (!list.length) { toast("這個範圍未有相片"); return; }
     const btn = $("beanDownload");
     if (btn) btn.disabled = true;
@@ -3061,9 +3061,7 @@
         <div class="pills">${missing.map(s => `<span class="pill">${esc(s.klass)} ${esc(s.no)}號 ${esc(s.name)}</span>`).join("") || `<p class="empty">這範圍已經全部交過相片。</p>`}</div>`;
       return;
     }
-    const photos = live.slice().sort((a, b) =>
-      a.klass.localeCompare(b.klass, "zh-Hant") || Number(a.no) - Number(b.no) || String(a.day).localeCompare(String(b.day))
-    );
+    const photos = live.slice().sort(compareBeanPhotos);
     if (!photos.length) {
       const msg = state.beanNo !== "all"
         ? "呢個學號暫時未有相片。"
@@ -3925,6 +3923,17 @@
   function beanDayNum(day) {
     const n = parseInt(String(day || "").replace(/[^\d]/g, ""), 10);
     return n >= 1 && n <= 20 ? n : 1;
+  }
+  function beanDayOrder(day) {
+    const n = parseInt(String(day || "").replace(/[^\d]/g, ""), 10);
+    return n >= 1 ? n : 999;
+  }
+  function compareBeanPhotos(a, b) {
+    const klass = String(a.klass || "").localeCompare(String(b.klass || ""), "zh-Hant");
+    if (klass) return klass;
+    const no = Number(a.no) - Number(b.no);
+    if (no) return no;
+    return beanDayOrder(a.day) - beanDayOrder(b.day);
   }
   async function deleteLocalBean(klass, no, dayNum) {
     const key = String(klass) + "|" + String(no);
