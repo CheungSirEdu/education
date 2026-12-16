@@ -12,21 +12,19 @@
   <header>
     <p class="eyebrow">五年級資訊科技</p>
     <h1>學生出題</h1>
-    <p class="lead" id="lead">請選擇班別，再輸入學號。</p>
+    <p class="lead" id="lead">請輸入學校帳戶和密碼。</p>
   </header>
 
   <section id="gate" class="panel gate">
-    <div class="fields two">
-      <label>班別
-        <select id="klass">
-          <option value="5B">5B</option>
-          <option value="5D">5D</option>
-        </select>
+    <div class="fields">
+      <label>帳戶
+        <input id="account" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" placeholder="clbps20xxxxxx" aria-label="帳戶">
       </label>
-      <label>學號
-        <input id="no" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="go" placeholder="例如 1" aria-label="學號">
+      <label>密碼
+        <input id="password" type="password" autocomplete="current-password" maxlength="40" enterkeyhint="go" aria-label="密碼">
       </label>
     </div>
+    <p class="hint">請使用學校電腦帳戶，由 clbps 開頭。</p>
     <p id="found" class="found" role="status"></p>
     <button type="button" class="primary" id="go" disabled>進入</button>
     <p class="teacher-link"><a href="teacher.html">老師後台</a></p>
@@ -75,6 +73,6 @@
   <p id="status" class="status" role="status"></p>
 </div>
 <script src="roster.js"></script>
-<script src="app.js?v=20261216d"></script>
+<script src="app.js?v=20261216e"></script>
 </body>
 </html>

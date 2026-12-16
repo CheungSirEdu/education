@@ -5,6 +5,7 @@
   var board = { questions: [], results: [] };
   var mine = { owned: [], mine: [] };
   var who = null;
+  var token = "";
   var lastSig = "";
   var adding = false;
   var apiBase = "";
@@ -63,14 +64,6 @@
     var heading = document.querySelector("header h1");
     if (heading) heading.textContent = lockedKlass + " 學生出題";
     document.title = lockedKlass + " 學生出題";
-    var select = document.getElementById("klass");
-    if (select) {
-      select.value = lockedKlass;
-      var label = select.closest("label");
-      if (label) label.hidden = true;
-    }
-    var fields = document.querySelector("#gate .fields");
-    if (fields) fields.classList.remove("two");
   }
 
   function setStatus(text, bad) {
@@ -84,8 +77,8 @@
     person.hidden = name !== "person";
     if (name === "gate") {
       lead.textContent = lockedKlass
-        ? "請輸入 " + lockedKlass + " 學號。進入後，只可以在自己的頁面出題，其他頁面可以作答。"
-        : "請選擇班別，再輸入學號。進入後，只可以在自己的頁面出題，其他頁面可以作答。";
+        ? "請輸入 " + lockedKlass + " 的學校帳戶和密碼。進入後只可以在自己的頁面出題。"
+        : "請輸入學校帳戶和密碼。進入後只可以在自己的頁面出題，其他頁面可以作答。";
     } else if (name === "hall") {
       lead.textContent = "最上面是張老師的例子。按自己的名字出題，按同學的名字作答。答題成績在頁面最下面。";
     }
@@ -99,7 +92,11 @@
   }
 
   async function api(path, options) {
-    var response = await fetch((apiBase || "") + path, options);
+    var opts = options || {};
+    var headers = Object.assign({}, opts.headers || {});
+    if (token) headers.Authorization = "Bearer " + token;
+    opts.headers = headers;
+    var response = await fetch((apiBase || "") + path, opts);
     var data = {};
     try { data = await response.json(); } catch (err) { data = {}; }
     if (!response.ok) throw new Error(data.error || "未能連接。");
@@ -112,7 +109,7 @@
 
   async function reload(keepStatus) {
     var nextBoard = await api(boardPath());
-    var nextMine = who ? await api("/api/mine?who=" + encodeURIComponent(who.id)) : mine;
+    var nextMine = who ? await api("/api/mine") : mine;
     var sig = JSON.stringify(nextBoard) + JSON.stringify(nextMine) + (location.hash || "") + (who ? who.id : "");
     board = nextBoard;
     mine = nextMine;
@@ -537,25 +534,20 @@
     });
   }
 
-  function refreshFound() {
-    var row = findStudent(document.getElementById("klass").value, document.getElementById("no").value);
+  function refreshGate() {
+    var account = document.getElementById("account").value.trim();
+    var password = document.getElementById("password").value;
+    document.getElementById("go").disabled = busy || !account || !password;
+  }
+
+  function loginFailed(err) {
+    token = "";
+    who = null;
+    busy = false;
     var found = document.getElementById("found");
-    var typed = digits(document.getElementById("no").value);
-    if (!typed) {
-      found.textContent = "";
-      found.className = "found";
-      document.getElementById("go").disabled = true;
-      return;
-    }
-    if (!row) {
-      found.textContent = "沒有這位同學。";
-      found.className = "found bad";
-      document.getElementById("go").disabled = true;
-      return;
-    }
-    found.textContent = label(row);
-    found.className = "found ok";
-    document.getElementById("go").disabled = false;
+    found.textContent = (err && err.message) || "帳戶或密碼不正確。";
+    found.className = "found bad";
+    refreshGate();
   }
 
   function resetComposer() {
@@ -568,18 +560,64 @@
   }
 
   function enter() {
-    var row = findStudent(document.getElementById("klass").value, document.getElementById("no").value);
-    if (!row) return;
-    resetComposer();
-    who = { klass: row.klass, no: row.no, name: row.name, id: row.klass + "|" + row.no };
-    lastSig = "";
-    if (location.hash !== "#/") location.hash = "#/";
-    else reload().catch(function (err) { setStatus(err.message, true); });
+    var account = document.getElementById("account").value.trim();
+    var password = document.getElementById("password").value;
+    if (!account || !password || busy) return;
+    busy = true;
+    refreshGate();
+    var found = document.getElementById("found");
+    found.textContent = "正在核對…";
+    found.className = "found";
+    var payload = { account: account, password: password };
+    if (lockedKlass) payload.klass = lockedKlass;
+    api("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (row) {
+      var student = byId(row.id);
+      if (!student || student.klass + "|" + student.no !== row.id) {
+        throw new Error("帳戶或密碼不正確。");
+      }
+      if (lockedKlass && student.klass !== lockedKlass) {
+        throw new Error("請使用 " + lockedKlass + " 的帳戶。");
+      }
+      token = row.token;
+      who = { klass: student.klass, no: student.no, name: student.name, id: row.id };
+      document.getElementById("account").value = "";
+      document.getElementById("password").value = "";
+      found.textContent = "";
+      found.className = "found";
+      resetComposer();
+      lastSig = "";
+      busy = false;
+      refreshGate();
+      if (location.hash !== "#/") location.hash = "#/";
+      else return reload().catch(noteLogin);
+    }).catch(loginFailed);
   }
 
-  document.getElementById("klass").addEventListener("change", refreshFound);
-  document.getElementById("no").addEventListener("input", refreshFound);
-  document.getElementById("no").addEventListener("keydown", function (ev) {
+  function noteLogin(err) {
+    if (err && err.message === "請先登入。") {
+      showGate();
+      var found = document.getElementById("found");
+      found.textContent = "請先登入。";
+      found.className = "found bad";
+      return;
+    }
+    setStatus(err.message, true);
+  }
+
+  document.getElementById("account").addEventListener("input", function () {
+    document.getElementById("found").textContent = "";
+    document.getElementById("found").className = "found";
+    refreshGate();
+  });
+  document.getElementById("password").addEventListener("input", refreshGate);
+  document.getElementById("account").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") enter();
+  });
+  document.getElementById("password").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") enter();
   });
   document.getElementById("go").addEventListener("click", enter);
@@ -639,7 +677,7 @@
     api("/api/question", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ owner: who.id, prompt: prompt, answer: answer, image: pending })
+      body: JSON.stringify({ prompt: prompt, answer: answer, image: pending })
     }).then(function () {
       pending = "";
       adding = false;
@@ -671,7 +709,7 @@
     api("/api/answer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ who: who.id, questionId: form.dataset.id, text: text })
+      body: JSON.stringify({ questionId: form.dataset.id, text: text })
     }).then(function () { return reload(); })
       .catch(function (err) { setStatus(err.message, true); })
       .then(function () { busy = false; });
@@ -689,7 +727,7 @@
     api("/api/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ who: who.id, id: qid })
+      body: JSON.stringify({ id: qid })
     }).then(function () {
       var article = button.closest("article");
       if (article) article.remove();
@@ -712,21 +750,28 @@
   window.addEventListener("hashchange", function () {
     if (!who || busy || typing()) return;
     lastSig = "";
-    reload().catch(function (err) { setStatus(err.message, true); });
+    reload().catch(noteLogin);
   });
 
   setInterval(function () {
     if (!who || busy || typing() || document.hidden) return;
-    reload().catch(function (err) { setStatus(err.message, true); });
+    reload().catch(noteLogin);
   }, 8000);
 
   function showGate() {
     who = null;
+    token = "";
     lastSig = "";
     adding = false;
+    busy = false;
     try { sessionStorage.removeItem("ai-photo-who"); } catch (err) {}
+    var account = document.getElementById("account");
+    var password = document.getElementById("password");
+    if (account) account.value = "";
+    if (password) password.value = "";
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     show("gate");
+    refreshGate();
   }
 
   function start() {
