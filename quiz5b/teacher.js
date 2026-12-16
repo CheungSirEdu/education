@@ -224,8 +224,10 @@
   });
 
   document.getElementById("boxes").addEventListener("click", function (ev) {
-    var button = ev.target.closest("button");
-    if (!button || !button.dataset.del) return;
+    var node = ev.target;
+    if (node && node.nodeType !== 1) node = node.parentElement;
+    var button = node && node.closest ? node.closest("button") : null;
+    if (!button || !button.dataset.del || button.dataset.del === "teacher-digest") return;
     if (!window.confirm("刪除這題？相片和同學的答案會一併刪去。")) return;
     fetch((apiBase || "") + "/api/delete", {
       method: "POST",

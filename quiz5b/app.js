@@ -110,7 +110,7 @@
     return lockedKlass ? "/api/board?klass=" + encodeURIComponent(lockedKlass) : "/api/board";
   }
 
-  async function reload() {
+  async function reload(keepStatus) {
     var nextBoard = await api(boardPath());
     var nextMine = who ? await api("/api/mine?who=" + encodeURIComponent(who.id)) : mine;
     var sig = JSON.stringify(nextBoard) + JSON.stringify(nextMine) + (location.hash || "") + (who ? who.id : "");
@@ -119,7 +119,15 @@
     if (sig === lastSig) return;
     lastSig = sig;
     render();
-    setStatus("");
+    if (!keepStatus) setStatus("");
+  }
+
+  function controlFrom(ev, selector) {
+    var node = ev.target;
+    if (!node) return null;
+    if (node.nodeType !== 1) node = node.parentElement;
+    if (!node || !node.closest) return null;
+    return node.closest(selector);
   }
 
   function questionsOf(owner) {
@@ -605,7 +613,7 @@
   });
 
   document.getElementById("questions").addEventListener("submit", function (ev) {
-    var form = ev.target.closest("form");
+    var form = controlFrom(ev, "form");
     if (!form || form.dataset.act !== "answer") return;
     ev.preventDefault();
     if (!who || busy) return;
@@ -623,17 +631,35 @@
   });
 
   document.getElementById("questions").addEventListener("click", function (ev) {
-    var button = ev.target.closest("button");
+    var button = controlFrom(ev, "button");
     if (!button || button.dataset.act !== "delete" || !who || busy) return;
-    if (!window.confirm("刪除這題？相片和同學的答案會一併刪去。")) return;
+    var qid = button.dataset.id || "";
+    if (!qid || qid === "teacher-digest") return;
+    ev.preventDefault();
     busy = true;
+    button.disabled = true;
+    button.textContent = "正在刪除…";
     api("/api/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ who: who.id, id: button.dataset.id })
-    }).then(function () { return reload(); })
-      .catch(function (err) { setStatus(err.message, true); })
-      .then(function () { busy = false; });
+      body: JSON.stringify({ who: who.id, id: qid })
+    }).then(function () {
+      var article = button.closest("article");
+      if (article) article.remove();
+      lastSig = "";
+      setStatus("已刪除這題。");
+      return reload(true).catch(function () { return null; });
+    }).catch(function (err) {
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = "刪除這題";
+        var note = document.createElement("p");
+        note.className = "status bad";
+        note.textContent = err.message || "未能刪除。";
+        button.insertAdjacentElement("afterend", note);
+      }
+      setStatus(err.message || "未能刪除。", true);
+    }).then(function () { busy = false; });
   });
 
   window.addEventListener("hashchange", function () {
