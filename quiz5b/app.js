@@ -204,6 +204,53 @@
     return ids.map(shortLabel).join("、");
   }
 
+  function fillPageAnswers(node, ownerId) {
+    node.innerHTML = "";
+    var title = document.createElement("h2");
+    title.textContent = "這頁的作答";
+    node.appendChild(title);
+    var note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "這裡只列出答過這頁題目的人，以及答對或答錯。";
+    node.appendChild(note);
+    var any = false;
+    questionsOf(ownerId).forEach(function (q) {
+      var names = resultsOf(q.id).slice().sort(function (a, b) {
+        var left = byId(a.who);
+        var right = byId(b.who);
+        if (!left || !right) return 0;
+        if (left.klass !== right.klass) return left.klass < right.klass ? -1 : 1;
+        return Number(left.no) - Number(right.no);
+      });
+      if (!names.length) return;
+      any = true;
+      var block = document.createElement("div");
+      block.className = "page-answers";
+      var heading = document.createElement("h3");
+      heading.textContent = q.prompt;
+      block.appendChild(heading);
+      names.forEach(function (row) {
+        var line = document.createElement("p");
+        line.className = "resp";
+        var whoName = document.createElement("span");
+        whoName.textContent = shortLabel(row.who) + "　";
+        var mark = document.createElement("span");
+        mark.className = row.correct ? "ok" : "bad";
+        mark.textContent = row.correct ? "答對" : "答錯";
+        line.appendChild(whoName);
+        line.appendChild(mark);
+        block.appendChild(line);
+      });
+      node.appendChild(block);
+    });
+    if (!any) {
+      var empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "還沒有同學作答。";
+      node.appendChild(empty);
+    }
+  }
+
   function renderHall() {
     document.getElementById("meLine").textContent = who ? "我是 " + label(who) : "";
     var groups = document.getElementById("groups");
@@ -419,7 +466,7 @@
       document.getElementById("publish").disabled = full || busy;
     }
     renderQuestions(ownerId);
-    fillScores(document.getElementById("personScores"));
+    fillPageAnswers(document.getElementById("personScores"), ownerId);
   }
 
   function currentPerson() {
