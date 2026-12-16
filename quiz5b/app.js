@@ -1,0 +1,691 @@
+(function () {
+  var SESSION = "ai-photo-who";
+  var pending = "";
+  var busy = false;
+  var board = { questions: [], results: [] };
+  var mine = { owned: [], mine: [] };
+  var who = null;
+  var lastSig = "";
+  var adding = false;
+  var apiBase = "";
+  var lockedKlass = "";
+
+  var gate = document.getElementById("gate");
+  var hall = document.getElementById("hall");
+  var person = document.getElementById("person");
+  var lead = document.getElementById("lead");
+  var statusEl = document.getElementById("status");
+
+  function byId(id) {
+    return ROSTER.find(function (row) { return row.klass + "|" + row.no === id; });
+  }
+
+  function digits(raw) {
+    return String(raw || "").replace(/[０-９]/g, function (ch) {
+      return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+    }).replace(/\D/g, "");
+  }
+
+  function findStudent(klass, raw) {
+    var n = digits(raw);
+    if (!n) return null;
+    n = String(parseInt(n, 10));
+    return ROSTER.find(function (row) { return row.klass === klass && row.no === n; }) || null;
+  }
+
+  function label(row) {
+    return row.klass + "　" + row.no + "號　" + row.name;
+  }
+
+  function shortLabel(id) {
+    if (id === "teacher|cheung") return "張老師";
+    var row = byId(id);
+    return row ? row.klass + " " + row.no + "號 " + row.name : id;
+  }
+
+  function safeImage(src) {
+    return src === "assets/teacher-digest.jpg" || /^img\/[a-f0-9]{32}\.jpg$/.test(src || "");
+  }
+
+  function classes() {
+    return lockedKlass ? [lockedKlass] : ["5B", "5D"];
+  }
+
+  function imageUrl(src) {
+    if (src && src.indexOf("img/") === 0 && apiBase) return apiBase + "/" + src;
+    return src || "";
+  }
+
+  function applyLock() {
+    if (!lockedKlass) return;
+    var eyebrow = document.querySelector("header .eyebrow");
+    if (eyebrow) eyebrow.textContent = "五年級資訊科技 · " + lockedKlass;
+    var heading = document.querySelector("header h1");
+    if (heading) heading.textContent = lockedKlass + " 學生出題";
+    document.title = lockedKlass + " 學生出題";
+    var select = document.getElementById("klass");
+    if (select) {
+      select.value = lockedKlass;
+      var label = select.closest("label");
+      if (label) label.hidden = true;
+    }
+    var fields = document.querySelector("#gate .fields");
+    if (fields) fields.classList.remove("two");
+  }
+
+  function setStatus(text, bad) {
+    statusEl.textContent = text || "";
+    statusEl.className = "status" + (bad ? " bad" : "");
+  }
+
+  function show(name) {
+    gate.hidden = name !== "gate";
+    hall.hidden = name !== "hall";
+    person.hidden = name !== "person";
+    if (name === "gate") {
+      lead.textContent = lockedKlass
+        ? "請輸入 " + lockedKlass + " 學號。進入後，只可以在自己的頁面出題，其他頁面可以作答。"
+        : "請選擇班別，再輸入學號。進入後，只可以在自己的頁面出題，其他頁面可以作答。";
+    } else if (name === "hall") {
+      lead.textContent = "最上面是張老師的例子。按自己的名字出題，按同學的名字作答。答題成績在頁面最下面。";
+    }
+  }
+
+  function typing() {
+    var el = document.activeElement;
+    if (!el) return false;
+    var tag = el.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  }
+
+  async function api(path, options) {
+    var response = await fetch((apiBase || "") + path, options);
+    var data = {};
+    try { data = await response.json(); } catch (err) { data = {}; }
+    if (!response.ok) throw new Error(data.error || "未能連接。");
+    return data;
+  }
+
+  function boardPath() {
+    return lockedKlass ? "/api/board?klass=" + encodeURIComponent(lockedKlass) : "/api/board";
+  }
+
+  async function reload() {
+    var nextBoard = await api(boardPath());
+    var nextMine = who ? await api("/api/mine?who=" + encodeURIComponent(who.id)) : mine;
+    var sig = JSON.stringify(nextBoard) + JSON.stringify(nextMine) + (location.hash || "") + (who ? who.id : "");
+    board = nextBoard;
+    mine = nextMine;
+    if (sig === lastSig) return;
+    lastSig = sig;
+    render();
+    setStatus("");
+  }
+
+  function questionsOf(owner) {
+    return board.questions.filter(function (q) { return q.owner === owner; })
+      .sort(function (a, b) { return b.created - a.created; });
+  }
+
+  function resultsOf(qid) {
+    return board.results.filter(function (row) { return row.questionId === qid; });
+  }
+
+  function scoreRows() {
+    var map = {};
+    ROSTER.forEach(function (row) {
+      if (lockedKlass && row.klass !== lockedKlass) return;
+      map[row.klass + "|" + row.no] = { row: row, answered: 0, correct: 0 };
+    });
+    board.results.forEach(function (row) {
+      var item = map[row.who];
+      if (!item) return;
+      item.answered += 1;
+      if (row.correct) item.correct += 1;
+    });
+    return Object.keys(map).map(function (id) { return map[id]; })
+      .filter(function (item) { return item.answered > 0; })
+      .sort(function (a, b) {
+        if (b.correct !== a.correct) return b.correct - a.correct;
+        if (b.answered !== a.answered) return b.answered - a.answered;
+        if (a.row.klass !== b.row.klass) return a.row.klass < b.row.klass ? -1 : 1;
+        return Number(a.row.no) - Number(b.row.no);
+      });
+  }
+
+  function fillScores(node) {
+    node.innerHTML = "";
+    var title = document.createElement("h2");
+    title.textContent = "答題成績";
+    node.appendChild(title);
+    var note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "這裡列出答過其他同學題目的人，以及答對的題數。大小寫和空格不算。";
+    node.appendChild(note);
+    var rows = scoreRows();
+    if (!rows.length) {
+      var empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "還沒有同學作答。";
+      node.appendChild(empty);
+      return;
+    }
+    rows.forEach(function (item, index) {
+      var line = document.createElement("div");
+      line.className = "rank";
+      var place = document.createElement("b");
+      place.textContent = String(index + 1);
+      var name = document.createElement("span");
+      name.textContent = label(item.row);
+      var nums = document.createElement("span");
+      nums.className = "nums";
+      nums.appendChild(document.createTextNode("答了 " + item.answered + " 題　"));
+      var ok = document.createElement("span");
+      ok.className = "ok";
+      ok.textContent = "答對 " + item.correct + " 題";
+      nums.appendChild(ok);
+      line.appendChild(place);
+      line.appendChild(name);
+      line.appendChild(nums);
+      node.appendChild(line);
+    });
+  }
+
+  function nameList(ids) {
+    if (!ids.length) return "還沒有";
+    return ids.map(shortLabel).join("、");
+  }
+
+  function renderHall() {
+    document.getElementById("meLine").textContent = who ? "我是 " + label(who) : "";
+    var groups = document.getElementById("groups");
+    groups.innerHTML = "";
+    var sample = board.questions.find(function (q) { return q.example || q.owner === "teacher|cheung"; });
+    if (sample) {
+      var feature = document.createElement("button");
+      feature.type = "button";
+      feature.className = "example";
+      feature.dataset.id = "teacher|cheung";
+      if (safeImage(sample.image)) {
+        var photo = document.createElement("img");
+        photo.src = imageUrl(sample.image);
+        photo.alt = "張老師例子：消化系統";
+        feature.appendChild(photo);
+      }
+      var copy = document.createElement("span");
+      var whoName = document.createElement("span");
+      whoName.className = "name";
+      whoName.textContent = "張老師";
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = "老師例子　消化系統卡";
+      var blurb = document.createElement("span");
+      blurb.className = "blurb";
+      blurb.textContent = sample.prompt;
+      copy.appendChild(whoName);
+      copy.appendChild(meta);
+      copy.appendChild(blurb);
+      feature.appendChild(copy);
+      groups.appendChild(feature);
+    }
+    classes().forEach(function (klass) {
+      var people = ROSTER.filter(function (row) { return row.klass === klass; });
+      var block = document.createElement("section");
+      block.className = "class-block";
+      var heading = document.createElement("h2");
+      heading.textContent = klass + "　" + people.length + " 人";
+      block.appendChild(heading);
+      var grid = document.createElement("div");
+      grid.className = "cards";
+      people.forEach(function (row) {
+        var id = row.klass + "|" + row.no;
+        var list = questionsOf(id);
+        var card = document.createElement("button");
+        card.type = "button";
+        card.className = "card" + (who && who.id === id ? " mine" : "");
+        card.dataset.id = id;
+        var shot = document.createElement("div");
+        shot.className = "shot";
+        if (list.length && safeImage(list[0].image)) {
+          var img = document.createElement("img");
+          img.src = imageUrl(list[0].image);
+          img.alt = "";
+          shot.appendChild(img);
+        } else {
+          shot.textContent = "未出題";
+        }
+        var body = document.createElement("div");
+        body.className = "body";
+        var name = document.createElement("div");
+        name.className = "name";
+        name.textContent = row.name;
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = row.klass + "　" + row.no + "號　" + list.length + " 題";
+        body.appendChild(name);
+        body.appendChild(meta);
+        if (who && who.id === id) {
+          var tag = document.createElement("span");
+          tag.className = "tag";
+          tag.textContent = "我的頁面";
+          body.appendChild(tag);
+        }
+        card.appendChild(shot);
+        card.appendChild(body);
+        grid.appendChild(card);
+      });
+      block.appendChild(grid);
+      groups.appendChild(block);
+    });
+    fillScores(document.getElementById("scores"));
+  }
+
+  function ownedInfo(qid) {
+    return mine.owned.find(function (row) { return row.id === qid; }) || null;
+  }
+
+  function myAnswer(qid) {
+    return mine.mine.find(function (row) { return row.questionId === qid; }) || null;
+  }
+
+  function renderQuestions(ownerId) {
+    var box = document.getElementById("questions");
+    box.innerHTML = "";
+    var list = questionsOf(ownerId);
+    var own = who && who.id === ownerId;
+    if (!list.length) {
+      var empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = own ? "你還沒有出題。按「加多一題」。" : "這位同學還沒有出題。";
+      box.appendChild(empty);
+      return;
+    }
+    list.forEach(function (q) {
+      var article = document.createElement("article");
+      article.className = "panel q";
+      var layout = document.createElement("div");
+      layout.className = "q-layout";
+      if (safeImage(q.image)) {
+        var img = document.createElement("img");
+        img.className = "photo";
+        img.src = imageUrl(q.image);
+        img.alt = "題目相片";
+        layout.appendChild(img);
+      }
+      var pad = document.createElement("div");
+      pad.className = "pad";
+      var prompt = document.createElement("h3");
+      prompt.className = "prompt";
+      prompt.textContent = q.prompt;
+      pad.appendChild(prompt);
+      var names = resultsOf(q.id);
+      var right = names.filter(function (row) { return row.correct; }).map(function (row) { return row.who; });
+      var all = names.map(function (row) { return row.who; });
+      if (own && !q.example) {
+        var info = ownedInfo(q.id);
+        var key = document.createElement("p");
+        key.className = "keyline";
+        key.textContent = "正確答案：" + (info ? info.answer : "");
+        pad.appendChild(key);
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "danger";
+        del.dataset.act = "delete";
+        del.dataset.id = q.id;
+        del.textContent = "刪除這題";
+        pad.appendChild(del);
+      } else if (who) {
+        var answered = myAnswer(q.id);
+        var form = document.createElement("form");
+        form.className = "answer-box";
+        form.dataset.act = "answer";
+        form.dataset.id = q.id;
+        var lab = document.createElement("label");
+        lab.textContent = "你的答案";
+        var input = document.createElement("input");
+        input.name = "text";
+        input.maxLength = 40;
+        input.required = true;
+        input.autocomplete = "off";
+        input.setAttribute("aria-label", "你的答案");
+        if (q.example) input.placeholder = "由口腔寫到肛門";
+        if (answered) input.value = answered.text;
+        lab.appendChild(input);
+        var button = document.createElement("button");
+        button.type = "submit";
+        button.className = "primary";
+        button.style.marginTop = "10px";
+        button.textContent = answered ? "修改答案" : "提交答案";
+        form.appendChild(lab);
+        form.appendChild(button);
+        if (answered) {
+          var note = document.createElement("p");
+          note.className = "mine-note " + (answered.correct ? "ok" : "bad");
+          note.textContent = answered.correct ? "你答對了。" : "未答對。可以修改再提交。";
+          form.appendChild(note);
+        }
+        pad.appendChild(form);
+      }
+      var rightLine = document.createElement("p");
+      rightLine.className = "who-line";
+      var rightStrong = document.createElement("strong");
+      rightStrong.textContent = "答對：" + nameList(right);
+      rightLine.appendChild(rightStrong);
+      var allLine = document.createElement("p");
+      allLine.className = "who-line";
+      allLine.textContent = "已答：" + nameList(all);
+      pad.appendChild(rightLine);
+      pad.appendChild(allLine);
+      layout.appendChild(pad);
+      article.appendChild(layout);
+      box.appendChild(article);
+    });
+  }
+
+  function renderPerson(row) {
+    var ownerId = row.example ? "teacher|cheung" : row.klass + "|" + row.no;
+    var own = !row.example && who && who.id === ownerId;
+    lead.textContent = row.example
+      ? "這是老師的例子。看看卡片上的順序，再回答問題。"
+      : own
+        ? "按「加多一題」寫題目、正確答案，並上載相片。可以出很多題。"
+        : "看看同學的題目，在下面作答。不可以在這裡出題。";
+    document.getElementById("personTitle").textContent = row.example ? "張老師　例子" : label(row);
+    var composer = document.getElementById("composer");
+    var addMore = document.getElementById("addMore");
+    var addNote = document.getElementById("addNote");
+    if (!own) {
+      adding = false;
+      composer.hidden = true;
+      addMore.hidden = true;
+      addNote.hidden = true;
+    } else {
+      var count = questionsOf(who.id).length;
+      var full = count >= 20;
+      if (full) adding = false;
+      composer.hidden = !adding;
+      addMore.hidden = adding;
+      addMore.disabled = full || busy;
+      addNote.hidden = !full;
+      addNote.textContent = full ? "每人最多 20 題。" : "";
+      document.getElementById("publish").disabled = full || busy;
+    }
+    renderQuestions(ownerId);
+    fillScores(document.getElementById("personScores"));
+  }
+
+  function currentPerson() {
+    if ((location.hash || "") === "#/teacher") {
+      return { klass: "老師", no: "", name: "張老師", id: "teacher|cheung", example: true };
+    }
+    var match = /^#\/(5[BD])\/(\d+)$/.exec(location.hash || "");
+    if (!match) return null;
+    if (lockedKlass && match[1] !== lockedKlass) return null;
+    return findStudent(match[1], match[2]);
+  }
+
+  function render() {
+    if (!who) {
+      adding = false;
+      show("gate");
+      return;
+    }
+    var row = currentPerson();
+    if (row) {
+      show("person");
+      renderPerson(row);
+      return;
+    }
+    adding = false;
+    show("hall");
+    renderHall();
+  }
+
+  function setForm(text, bad) {
+    var node = document.getElementById("formMsg");
+    node.textContent = text || "";
+    node.className = "form-msg" + (bad ? " bad" : text ? " ok" : "");
+  }
+
+  function draw(img, edge, quality) {
+    var scale = Math.min(1, edge / Math.max(img.naturalWidth, img.naturalHeight));
+    var canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", quality);
+  }
+
+  function compress(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var steps = [[1280, 0.82], [1280, 0.7], [1024, 0.7], [800, 0.66]];
+        var data = "";
+        for (var i = 0; i < steps.length; i += 1) {
+          data = draw(img, steps[i][0], steps[i][1]);
+          if (data.length < 1500000) break;
+        }
+        if (!data || data.length >= 1500000) {
+          reject(new Error("相片太大，請再選一張。"));
+          return;
+        }
+        resolve(data);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("這張相片讀不到，請改存為 JPEG 或 PNG。"));
+      };
+      img.src = url;
+    });
+  }
+
+  function refreshFound() {
+    var row = findStudent(document.getElementById("klass").value, document.getElementById("no").value);
+    var found = document.getElementById("found");
+    var typed = digits(document.getElementById("no").value);
+    if (!typed) {
+      found.textContent = "";
+      found.className = "found";
+      document.getElementById("go").disabled = true;
+      return;
+    }
+    if (!row) {
+      found.textContent = "沒有這位同學。";
+      found.className = "found bad";
+      document.getElementById("go").disabled = true;
+      return;
+    }
+    found.textContent = label(row);
+    found.className = "found ok";
+    document.getElementById("go").disabled = false;
+  }
+
+  function resetComposer() {
+    pending = "";
+    document.getElementById("composer").reset();
+    var preview = document.getElementById("preview");
+    preview.hidden = true;
+    preview.removeAttribute("src");
+    setForm("");
+  }
+
+  function enter() {
+    var row = findStudent(document.getElementById("klass").value, document.getElementById("no").value);
+    if (!row) return;
+    resetComposer();
+    who = { klass: row.klass, no: row.no, name: row.name, id: row.klass + "|" + row.no };
+    lastSig = "";
+    try { sessionStorage.setItem(SESSION, who.id); } catch (err) {}
+    if (location.hash !== "#/") location.hash = "#/";
+    else reload().catch(function (err) { setStatus(err.message, true); });
+  }
+
+  function leave() {
+    who = null;
+    lastSig = "";
+    resetComposer();
+    try { sessionStorage.removeItem(SESSION); } catch (err) {}
+    if (location.hash) history.pushState(null, "", location.pathname);
+    show("gate");
+  }
+
+  document.getElementById("klass").addEventListener("change", refreshFound);
+  document.getElementById("no").addEventListener("input", refreshFound);
+  document.getElementById("no").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") enter();
+  });
+  document.getElementById("go").addEventListener("click", enter);
+  document.getElementById("switchBtn").addEventListener("click", leave);
+  document.getElementById("backBtn").addEventListener("click", function () {
+    location.hash = "#/";
+  });
+  document.getElementById("addMore").addEventListener("click", function () {
+    if (!who || busy) return;
+    if (questionsOf(who.id).length >= 20) return;
+    adding = true;
+    document.getElementById("composer").hidden = false;
+    document.getElementById("addMore").hidden = true;
+    document.getElementById("prompt").focus();
+  });
+
+  document.getElementById("groups").addEventListener("click", function (ev) {
+    var card = ev.target.closest(".card, .example");
+    if (!card) return;
+    if (card.dataset.id === "teacher|cheung") {
+      location.hash = "#/teacher";
+      return;
+    }
+    var row = byId(card.dataset.id);
+    if (!row) return;
+    location.hash = "#/" + row.klass + "/" + row.no;
+  });
+
+  document.getElementById("photo").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    pending = "";
+    var preview = document.getElementById("preview");
+    preview.hidden = true;
+    preview.removeAttribute("src");
+    setForm("");
+    if (!file) return;
+    compress(file).then(function (data) {
+      pending = data;
+      preview.src = data;
+      preview.hidden = false;
+    }).catch(function (err) {
+      setForm(err.message, true);
+    });
+  });
+
+  document.getElementById("composer").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!who || busy) return;
+    var prompt = document.getElementById("prompt").value.trim();
+    var answer = document.getElementById("key").value.trim();
+    if (!prompt) return setForm("請寫下題目。", true);
+    if (!answer) return setForm("請寫下正確答案。", true);
+    if ([...answer].length > 8) return setForm("正確答案只可輸入一個簡單詞語。", true);
+    if (!pending) return setForm("請先上載相片。", true);
+    busy = true;
+    document.getElementById("publish").disabled = true;
+    setForm("正在發佈…");
+    api("/api/question", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ owner: who.id, prompt: prompt, answer: answer, image: pending })
+    }).then(function () {
+      pending = "";
+      adding = false;
+      document.getElementById("composer").reset();
+      var preview = document.getElementById("preview");
+      preview.hidden = true;
+      preview.removeAttribute("src");
+      setForm("");
+      busy = false;
+      return reload();
+    }).catch(function (err) {
+      busy = false;
+      setForm(err.message, true);
+    }).then(function () {
+      var count = who ? questionsOf(who.id).length : 0;
+      document.getElementById("publish").disabled = count >= 20;
+    });
+  });
+
+  document.getElementById("questions").addEventListener("submit", function (ev) {
+    var form = ev.target.closest("form");
+    if (!form || form.dataset.act !== "answer") return;
+    ev.preventDefault();
+    if (!who || busy) return;
+    var text = new FormData(form).get("text");
+    text = String(text || "").trim();
+    if (!text) return;
+    busy = true;
+    api("/api/answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ who: who.id, questionId: form.dataset.id, text: text })
+    }).then(function () { return reload(); })
+      .catch(function (err) { setStatus(err.message, true); })
+      .then(function () { busy = false; });
+  });
+
+  document.getElementById("questions").addEventListener("click", function (ev) {
+    var button = ev.target.closest("button");
+    if (!button || button.dataset.act !== "delete" || !who || busy) return;
+    if (!window.confirm("刪除這題？相片和同學的答案會一併刪去。")) return;
+    busy = true;
+    api("/api/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ who: who.id, id: button.dataset.id })
+    }).then(function () { return reload(); })
+      .catch(function (err) { setStatus(err.message, true); })
+      .then(function () { busy = false; });
+  });
+
+  window.addEventListener("hashchange", function () {
+    if (!who || busy || typing()) return;
+    lastSig = "";
+    reload().catch(function (err) { setStatus(err.message, true); });
+  });
+
+  setInterval(function () {
+    if (!who || busy || typing() || document.hidden) return;
+    reload().catch(function (err) { setStatus(err.message, true); });
+  }, 8000);
+
+  function start() {
+    applyLock();
+    var saved = "";
+    try { saved = sessionStorage.getItem(SESSION) || ""; } catch (err) {}
+    var row = byId(saved);
+    who = row && (!lockedKlass || row.klass === lockedKlass) ? {
+      klass: row.klass,
+      no: row.no,
+      name: row.name,
+      id: saved
+    } : null;
+    if (row && lockedKlass && row.klass !== lockedKlass) {
+      try { sessionStorage.removeItem(SESSION); } catch (err) {}
+      show("gate");
+      setStatus("請用自己班的頁面。", true);
+      return;
+    }
+    if (!who) show("gate");
+    else reload().catch(function (err) { setStatus(err.message, true); show("hall"); });
+  }
+
+  Promise.all([
+    fetch("api-base.json").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+    fetch("class.json").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+  ]).then(function (pair) {
+    apiBase = String((pair[0] && pair[0].api) || "").replace(/\/$/, "");
+    var klass = pair[1] && pair[1].klass;
+    if (klass === "5B" || klass === "5D") lockedKlass = klass;
+    start();
+  });
+})();

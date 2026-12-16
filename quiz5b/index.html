@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>學生出題</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">五年級資訊科技</p>
+    <h1>學生出題</h1>
+    <p class="lead" id="lead">請選擇班別，再輸入學號。</p>
+  </header>
+
+  <section id="gate" class="panel gate">
+    <div class="fields two">
+      <label>班別
+        <select id="klass">
+          <option value="5B">5B</option>
+          <option value="5D">5D</option>
+        </select>
+      </label>
+      <label>學號
+        <input id="no" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="go" placeholder="例如 1" aria-label="學號">
+      </label>
+    </div>
+    <p id="found" class="found" role="status"></p>
+    <button type="button" class="primary" id="go" disabled>進入</button>
+    <p class="teacher-link"><a href="teacher.html">老師後台</a></p>
+  </section>
+
+  <section id="hall" hidden>
+    <div class="bar">
+      <p class="me" id="meLine"></p>
+      <button type="button" class="ghost" id="switchBtn">更換同學</button>
+    </div>
+    <p class="jump"><a href="#scores">答題成績在頁面最下面</a></p>
+    <div id="groups"></div>
+    <section id="scores" class="panel scores"></section>
+  </section>
+
+  <section id="person" hidden>
+    <div class="bar">
+      <button type="button" class="ghost" id="backBtn">返回</button>
+      <h2 id="personTitle"></h2>
+    </div>
+    <button type="button" class="primary" id="addMore" hidden>加多一題</button>
+    <p id="addNote" class="hint" hidden></p>
+    <form id="composer" class="panel composer" hidden>
+      <div class="fields">
+        <label>題目
+          <input id="prompt" maxlength="80" autocomplete="off" placeholder="例如：圖中的動物是什麼？" aria-label="題目">
+        </label>
+        <label>正確答案
+          <input id="key" maxlength="8" autocomplete="off" placeholder="只可輸入簡單答案，例如：貓" aria-label="正確答案" aria-describedby="keyNote">
+          <span id="keyNote" class="hint">只可輸入簡單答案，不要寫一大段文字，否則同學很難答對。</span>
+        </label>
+      </div>
+      <p class="hint">同學只看到題目和相片。</p>
+      <label class="file">上載相片
+        <input id="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="上載相片">
+      </label>
+      <p class="hint">請上載一張用人工智能做的相片。</p>
+      <img id="preview" class="preview" alt="相片預覽" hidden>
+      <div class="row" style="margin-top:12px">
+        <button type="submit" class="primary" id="publish">發佈這題</button>
+      </div>
+      <p id="formMsg" class="form-msg" role="status"></p>
+    </form>
+    <div id="questions" class="questions"></div>
+    <section id="personScores" class="panel scores"></section>
+  </section>
+  <p id="status" class="status" role="status"></p>
+</div>
+<script src="roster.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
