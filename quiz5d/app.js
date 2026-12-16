@@ -1,5 +1,5 @@
 (function () {
-  var SESSION = "ai-photo-who";
+
   var pending = "";
   var busy = false;
   var board = { questions: [], results: [] };
@@ -518,7 +518,6 @@
     resetComposer();
     who = { klass: row.klass, no: row.no, name: row.name, id: row.klass + "|" + row.no };
     lastSig = "";
-    try { sessionStorage.setItem(SESSION, who.id); } catch (err) {}
     if (location.hash !== "#/") location.hash = "#/";
     else reload().catch(function (err) { setStatus(err.message, true); });
   }
@@ -648,26 +647,23 @@
     reload().catch(function (err) { setStatus(err.message, true); });
   }, 8000);
 
+  function showGate() {
+    who = null;
+    lastSig = "";
+    adding = false;
+    try { sessionStorage.removeItem("ai-photo-who"); } catch (err) {}
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    show("gate");
+  }
+
   function start() {
     applyLock();
-    var saved = "";
-    try { saved = sessionStorage.getItem(SESSION) || ""; } catch (err) {}
-    var row = byId(saved);
-    who = row && (!lockedKlass || row.klass === lockedKlass) ? {
-      klass: row.klass,
-      no: row.no,
-      name: row.name,
-      id: saved
-    } : null;
-    if (row && lockedKlass && row.klass !== lockedKlass) {
-      try { sessionStorage.removeItem(SESSION); } catch (err) {}
-      show("gate");
-      setStatus("請用自己班的頁面。", true);
-      return;
-    }
-    if (!who) show("gate");
-    else reload().catch(function (err) { setStatus(err.message, true); show("hall"); });
+    showGate();
   }
+
+  window.addEventListener("pageshow", function (ev) {
+    if (ev.persisted) showGate();
+  });
 
   Promise.all([
     fetch("api-base.json").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
