@@ -145,6 +145,21 @@ h2 {
   color: var(--green);
   letter-spacing: 0.06em;
 }
+body:not(.buyer) .who-grid .who {
+  justify-content: flex-start;
+  min-height: 0;
+}
+.who-banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 4px 0 2px;
+  border-radius: 10px;
+  background: #f4f7f2;
+  object-fit: contain;
+}
+img.who-banner { border: 1px solid #e3ebe3; }
+.who-banner.empty { border: 1px dashed #c9d4c8; }
 .who-name { font-size: 26px; font-weight: 700; letter-spacing: 0.04em; }
 .who-no { color: var(--muted); font-size: 14px; }
 .who.example {

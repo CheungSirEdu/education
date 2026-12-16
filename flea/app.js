@@ -80,6 +80,7 @@ const state = {
   productId: "",
   shot: 0,
   shopBackup: null,
+  banners: {},
 };
 
 const app = document.querySelector("#app");
@@ -305,10 +306,63 @@ function render() {
   else if (state.view === "product") app.innerHTML = productHtml();
   else app.innerHTML = homeHtml();
   bind();
+  if (state.view === "home") loadBanners();
   if (key !== paintKey) {
     paintKey = key;
     window.scrollTo(0, 0);
   }
+}
+
+function bannerSlot(id) {
+  const banner = state.banners[id] || "";
+  if (!banner) return `<span class="who-banner empty" aria-hidden="true"></span>`;
+  return `<img class="who-banner" alt="" src="${esc(banner)}">`;
+}
+
+let bannerToken = 0;
+
+async function loadBanners() {
+  const token = ++bannerToken;
+  const local = {};
+  try {
+    const rows = await dbAll("students");
+    for (const row of rows) {
+      if (row && row.id) local[row.id] = row.banner || "";
+    }
+  } catch (err) {
+    /* 這部電腦沒有已存橫額時，改看雲端。 */
+  }
+  await Promise.all(ROSTER.map(async (student) => {
+    let remote = "";
+    try {
+      const res = await fetch(apiUrl("/api/shop?seller=" + encodeURIComponent(student.id)), { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        remote = typeof data.banner === "string" ? data.banner : "";
+      }
+    } catch (err) {
+      remote = "";
+    }
+    if (token !== bannerToken || state.view !== "home") return;
+    const banner = remote || local[student.id] || "";
+    if ((state.banners[student.id] || "") === banner) return;
+    state.banners[student.id] = banner;
+    const card = app.querySelector('.who[data-open="' + CSS.escape(student.id) + '"]');
+    const slot = card && card.querySelector(".who-banner");
+    if (!slot) return;
+    if (banner) {
+      const img = document.createElement("img");
+      img.className = "who-banner";
+      img.alt = "";
+      img.src = banner;
+      slot.replaceWith(img);
+    } else if (slot.tagName !== "SPAN") {
+      const blank = document.createElement("span");
+      blank.className = "who-banner empty";
+      blank.setAttribute("aria-hidden", "true");
+      slot.replaceWith(blank);
+    }
+  }));
 }
 
 function homeHtml() {
@@ -318,6 +372,7 @@ function homeHtml() {
     <button class="who" type="button" data-open="${esc(student.id)}">
       <span class="who-name">${esc(student.name)}</span>
       <span class="who-class">${esc(student.klass)}　${esc(student.no)} 號</span>
+      ${bannerSlot(student.id)}
       <span class="who-no">${count ? "已上架 " + count + " 件" : "按此上架"}</span>
     </button>`;
   }).join("");
@@ -769,6 +824,7 @@ async function saveShop() {
   }
   try {
     await dbPut("students", studentRecord());
+    if (state.me.id !== TEACHER.id) state.banners[state.me.id] = state.me.banner || "";
     state.stallEditing = false;
     state.note = syncNote(await publishStall(), "攤檔已儲存。買家前台會看到。");
   } catch (err) {
