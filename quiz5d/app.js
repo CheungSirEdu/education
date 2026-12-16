@@ -523,22 +523,12 @@
     else reload().catch(function (err) { setStatus(err.message, true); });
   }
 
-  function leave() {
-    who = null;
-    lastSig = "";
-    resetComposer();
-    try { sessionStorage.removeItem(SESSION); } catch (err) {}
-    if (location.hash) history.pushState(null, "", location.pathname);
-    show("gate");
-  }
-
   document.getElementById("klass").addEventListener("change", refreshFound);
   document.getElementById("no").addEventListener("input", refreshFound);
   document.getElementById("no").addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") enter();
   });
   document.getElementById("go").addEventListener("click", enter);
-  document.getElementById("switchBtn").addEventListener("click", leave);
   document.getElementById("backBtn").addEventListener("click", function () {
     location.hash = "#/";
   });
