@@ -249,7 +249,9 @@
   }
 
   function renderHall() {
-    document.getElementById("meLine").textContent = who ? "我是 " + label(who) : "";
+    document.getElementById("meLine").textContent = who
+      ? "我是 " + (who.id === "teacher|cheung" ? "張老師" : label(who))
+      : "";
     var groups = document.getElementById("groups");
     groups.innerHTML = "";
     var sample = board.questions.find(function (q) { return q.example || q.owner === "teacher|cheung"; });
@@ -575,21 +577,28 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     }).then(function (row) {
-      var student = byId(row.id);
-      if (!student || student.klass + "|" + student.no !== row.id) {
-        throw new Error("帳戶或密碼不正確。");
-      }
-      if (lockedKlass && student.klass !== lockedKlass) {
-        throw new Error("請使用 " + lockedKlass + " 的帳戶。");
-      }
-      token = row.token;
-      who = { klass: student.klass, no: student.no, name: student.name, id: row.id };
       document.getElementById("account").value = "";
       document.getElementById("password").value = "";
       found.textContent = "";
       found.className = "found";
       resetComposer();
       lastSig = "";
+      if (row.role === "teacher" || row.id === "teacher|cheung") {
+        token = row.token;
+        who = { klass: "老師", no: "", name: "張老師", id: "teacher|cheung" };
+        try { sessionStorage.setItem("ai-photo-teacher-token", row.token); } catch (err) {}
+      } else {
+        var student = byId(row.id);
+        if (!student || student.klass + "|" + student.no !== row.id) {
+          throw new Error("帳戶或密碼不正確。");
+        }
+        if (lockedKlass && student.klass !== lockedKlass) {
+          throw new Error("請使用 " + lockedKlass + " 的帳戶。");
+        }
+        token = row.token;
+        who = { klass: student.klass, no: student.no, name: student.name, id: row.id };
+        try { sessionStorage.removeItem("ai-photo-teacher-token"); } catch (err) {}
+      }
       busy = false;
       refreshGate();
       if (location.hash !== "#/") location.hash = "#/";
@@ -765,6 +774,7 @@
     adding = false;
     busy = false;
     try { sessionStorage.removeItem("ai-photo-who"); } catch (err) {}
+    try { sessionStorage.removeItem("ai-photo-teacher-token"); } catch (err) {}
     var account = document.getElementById("account");
     var password = document.getElementById("password");
     if (account) account.value = "";

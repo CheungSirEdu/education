@@ -3,6 +3,7 @@
   var filter = "all";
   var questions = [];
   var pin = "";
+  var teacherToken = "";
   var apiBase = "";
   var lockedKlass = "";
 
@@ -52,14 +53,20 @@
     document.getElementById("desk").hidden = !on;
   }
 
+  function authHeaders() {
+    var headers = { "Content-Type": "application/json" };
+    if (teacherToken) headers.Authorization = "Bearer " + teacherToken;
+    return headers;
+  }
+
   async function load() {
     var status = document.getElementById("deskStatus");
     status.textContent = "正在讀取…";
     status.className = "status";
     var response = await fetch((apiBase || "") + "/api/teacher", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: pin, klass: lockedKlass || "" })
+      headers: authHeaders(),
+      body: JSON.stringify({ pin: teacherToken ? "" : pin, klass: lockedKlass || "" })
     });
     var data = {};
     try { data = await response.json(); } catch (err) { data = {}; }
@@ -231,8 +238,8 @@
     if (!window.confirm("刪除這題？相片和同學的答案會一併刪去。")) return;
     fetch((apiBase || "") + "/api/delete", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: pin, id: button.dataset.del })
+      headers: authHeaders(),
+      body: JSON.stringify({ pin: teacherToken ? "" : pin, id: button.dataset.del })
     }).then(function (response) {
       if (!response.ok) throw new Error("未能刪除。");
       return load();
@@ -266,17 +273,23 @@
   });
   document.getElementById("leave").addEventListener("click", function () {
     pin = "";
+    teacherToken = "";
     try { sessionStorage.removeItem(SESSION); } catch (err) {}
+    try { sessionStorage.removeItem("ai-photo-teacher-token"); } catch (err) {}
     document.getElementById("pin").value = "";
     showDesk(false);
   });
 
   function start() {
     applyLock();
+    try { teacherToken = sessionStorage.getItem("ai-photo-teacher-token") || ""; } catch (err) { teacherToken = ""; }
     try { pin = sessionStorage.getItem(SESSION) || ""; } catch (err) { pin = ""; }
-    if (pin) {
+    if (teacherToken || pin) {
       load().then(function () { showDesk(true); }).catch(function () {
         pin = "";
+        teacherToken = "";
+        try { sessionStorage.removeItem(SESSION); } catch (err) {}
+        try { sessionStorage.removeItem("ai-photo-teacher-token"); } catch (err) {}
         showDesk(false);
       });
     }
