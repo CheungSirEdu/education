@@ -2638,13 +2638,6 @@
     var stageNo = +(params.get("stage") || "1");
     initLevel(+playId, params.get("shot"), Math.max(0, stageNo - 1));
     void force;
-  } else {
-    var savedWho = readWho();
-    if (savedWho) {
-      showWho(savedWho);
-      gateEl.hidden = true;
-      menuEl.hidden = false;
-    }
   }
 
   requestAnimationFrame(loop);
