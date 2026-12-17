@@ -522,7 +522,7 @@
         </button>
         <button class="level alt" type="button" data-level="2">
           <strong>第2關</strong>
-          <span>有牆擋住　心心好遠，磚會擋住</span>
+          <span>有牆擋住　三至五步，磚會擋住</span>
         </button>
         <button class="level green" type="button" data-level="3">
           <strong>第3關</strong>
@@ -600,11 +600,11 @@
       { where: "body", parity: "odd", hearts: 1, extraSteps: 0 }
     ],
     2: [
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 8, minBrickDist: 3, blockBetween: true },
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 8, minBrickDist: 3, blockBetween: true },
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2, minOpen: 8, minBrickDist: 3, blockBetween: true },
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 8, minBrickDist: 3, blockBetween: true },
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2, minOpen: 8, minBrickDist: 3, blockBetween: true }
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 2, maxOpen: 2, blockBetween: true },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 2, maxOpen: 2, blockBetween: true },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2, minOpen: 2, maxOpen: 2, blockBetween: true },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 3, maxOpen: 3, blockBetween: true },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2, minOpen: 3, maxOpen: 3, blockBetween: true }
     ],
     3: [
       { where: "corner", parity: "odd", hearts: 2, extraSteps: 2 },
@@ -957,6 +957,7 @@
       var dOpen = distOf(start, hearts, []);
       if (dOpen === null || dOpen < spec.hearts) continue;
       if (spec.minOpen && dOpen < spec.minOpen) continue;
+      if (spec.maxOpen && dOpen > spec.maxOpen) continue;
       var target = dOpen + spec.extraSteps;
       var extra = [];
       var guard = 0;
@@ -1104,12 +1105,16 @@
     if (spec.extraSteps > 0) {
       if (!level.extra.length) problems.push("冇磚");
       if (spec.minOpen && (open === null || open < spec.minOpen)) problems.push("心心不夠遠");
+      if (spec.maxOpen && (open === null || open > spec.maxOpen)) problems.push("步數太多");
       if (open === null || open >= d) problems.push("磚冇令路變長");
       if (open !== null && d !== open + spec.extraSteps) problems.push("兜路應加 " + spec.extraSteps);
-      if (spec.minBrickDist) {
+      if (spec.maxOpen && (d < 3 || d > 5)) problems.push("完成應係三至五步");
+      if (spec.minBrickDist || spec.blockBetween) {
         for (var farI = 0; farI < level.extra.length; farI++) {
-          var away = distOf(level.start, [level.extra[farI]], []);
-          if (away === null || away < spec.minBrickDist) problems.push("磚不夠遠");
+          if (spec.minBrickDist) {
+            var away = distOf(level.start, [level.extra[farI]], []);
+            if (away === null || away < spec.minBrickDist) problems.push("磚不夠遠");
+          }
           if (spec.blockBetween && !betweenStartAndHeart(level.start, hearts, level.extra[farI])) problems.push("磚唔喺去路中間");
         }
       }
