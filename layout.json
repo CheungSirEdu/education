@@ -16,11 +16,12 @@
       "pre1"
     ],
     "math": [
-      "p4-math",
-      "p4-class"
+      "p4-math"
     ],
-    "p4-class": [
-      "p4-l17"
+    "p4-math": [
+      "p4-m910",
+      "p4-l17",
+      "p4-mcross"
     ],
     "pe": [
       "pe"
@@ -105,12 +106,14 @@
     "kits": [
       "kits"
     ],
-    "p4-math": [
-      "times",
+    "p4-m910": [
       "shapes"
     ],
     "p4-l17": [
       "directions"
+    ],
+    "p4-mcross": [
+      "times"
     ],
     "lang": [
       "jp",
