@@ -18,10 +18,10 @@
   <section id="gate" class="panel gate">
     <div class="fields">
       <label>帳戶
-        <input id="account" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" placeholder="clbps20xxxxxx" aria-label="帳戶">
+        <input id="account" name="quiz-account" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" placeholder="clbps20xxxxxx" aria-label="帳戶">
       </label>
       <label>密碼
-        <input id="password" type="password" autocomplete="current-password" maxlength="40" enterkeyhint="go" aria-label="密碼">
+        <input id="password" name="quiz-password" type="password" autocomplete="off" maxlength="40" enterkeyhint="go" aria-label="密碼" readonly>
       </label>
     </div>
     <p class="hint">學生請使用 clbps 開頭的學校帳戶。</p>
@@ -73,6 +73,6 @@
   <p id="status" class="status" role="status"></p>
 </div>
 <script src="roster.js"></script>
-<script src="app.js?v=20261216f"></script>
+<script src="app.js?v=20261217a"></script>
 </body>
 </html>

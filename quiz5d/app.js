@@ -537,9 +537,7 @@
   }
 
   function refreshGate() {
-    var account = document.getElementById("account").value.trim();
-    var password = document.getElementById("password").value;
-    document.getElementById("go").disabled = busy || !account || !password;
+    document.getElementById("go").disabled = busy;
   }
 
   function loginFailed(err) {
@@ -564,7 +562,13 @@
   function enter() {
     var account = document.getElementById("account").value.trim();
     var password = document.getElementById("password").value;
-    if (!account || !password || busy) return;
+    if (busy) return;
+    if (!account || !password) {
+      var found = document.getElementById("found");
+      found.textContent = "請輸入帳戶和密碼。";
+      found.className = "found bad";
+      return;
+    }
     busy = true;
     refreshGate();
     var found = document.getElementById("found");
@@ -616,6 +620,14 @@
     }
     setStatus(err.message, true);
   }
+
+  var passwordBox = document.getElementById("password");
+  passwordBox.addEventListener("focus", function () {
+    passwordBox.removeAttribute("readonly");
+  });
+  passwordBox.addEventListener("blur", function () {
+    if (!passwordBox.value) passwordBox.setAttribute("readonly", "readonly");
+  });
 
   document.getElementById("account").addEventListener("input", function () {
     document.getElementById("found").textContent = "";
