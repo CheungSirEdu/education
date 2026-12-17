@@ -8,6 +8,8 @@
   var token = "";
   var lastSig = "";
   var adding = false;
+  var editing = false;
+  var editImages = {};
   var apiBase = "";
   var lockedKlass = "";
 
@@ -45,7 +47,7 @@
   }
 
   function safeImage(src) {
-    return src === "assets/teacher-digest.jpg" || /^img\/[a-f0-9]{32}\.jpg$/.test(src || "");
+    return src === "assets/teacher-digest.jpg" || /^img\/[a-f0-9]{32}\.jpg(\?v=\d+)?$/.test(src || "");
   }
 
   function classes() {
@@ -381,13 +383,24 @@
         key.className = "keyline";
         key.textContent = "正確答案：" + (info ? info.answer : "");
         pad.appendChild(key);
+        var actions = document.createElement("div");
+        actions.className = "row";
+        var edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "ghost";
+        edit.dataset.act = "edit";
+        edit.dataset.id = q.id;
+        edit.textContent = "修改這題";
         var del = document.createElement("button");
         del.type = "button";
         del.className = "danger";
         del.dataset.act = "delete";
         del.dataset.id = q.id;
         del.textContent = "刪除這題";
-        pad.appendChild(del);
+        actions.appendChild(edit);
+        actions.appendChild(del);
+        pad.appendChild(actions);
+        pad.appendChild(editForm(q, info));
       } else if (who) {
         var answered = myAnswer(q.id);
         var form = document.createElement("form");
@@ -436,6 +449,69 @@
     });
   }
 
+  function editForm(q, info) {
+    var form = document.createElement("form");
+    form.className = "fields";
+    form.dataset.act = "edit-form";
+    form.dataset.id = q.id;
+    form.hidden = true;
+    form.style.marginTop = "12px";
+    var promptLab = document.createElement("label");
+    promptLab.textContent = "題目";
+    var prompt = document.createElement("input");
+    prompt.name = "prompt";
+    prompt.maxLength = 80;
+    prompt.required = true;
+    prompt.autocomplete = "off";
+    prompt.setAttribute("aria-label", "題目");
+    prompt.value = q.prompt;
+    promptLab.appendChild(prompt);
+    var keyLab = document.createElement("label");
+    keyLab.textContent = "正確答案";
+    var key = document.createElement("input");
+    key.name = "answer";
+    key.maxLength = 8;
+    key.required = true;
+    key.autocomplete = "off";
+    key.setAttribute("aria-label", "正確答案");
+    key.value = info && info.answer ? info.answer : "";
+    keyLab.appendChild(key);
+    var note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "只可輸入簡單答案。改正確答案後，同學的對錯會重新計算。";
+    var fileLab = document.createElement("label");
+    fileLab.className = "file";
+    fileLab.textContent = "更換相片";
+    var file = document.createElement("input");
+    file.type = "file";
+    file.accept = "image/jpeg,image/png,image/webp,image/gif";
+    file.setAttribute("aria-label", "更換相片");
+    fileLab.appendChild(file);
+    var photoNote = document.createElement("p");
+    photoNote.className = "hint edit-photo";
+    photoNote.textContent = "不選新相片就保留原來的。";
+    var buttons = document.createElement("div");
+    buttons.className = "row";
+    var save = document.createElement("button");
+    save.type = "submit";
+    save.className = "primary";
+    save.textContent = "儲存修改";
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "ghost";
+    cancel.dataset.act = "cancel-edit";
+    cancel.textContent = "取消";
+    buttons.appendChild(save);
+    buttons.appendChild(cancel);
+    form.appendChild(promptLab);
+    form.appendChild(keyLab);
+    form.appendChild(note);
+    form.appendChild(fileLab);
+    form.appendChild(photoNote);
+    form.appendChild(buttons);
+    return form;
+  }
+
   function renderPerson(row) {
     var ownerId = row.example ? "teacher|cheung" : row.klass + "|" + row.no;
     var own = !row.example && who && who.id === ownerId;
@@ -479,6 +555,7 @@
   }
 
   function render() {
+    editing = false;
     if (!who) {
       adding = false;
       show("gate");
@@ -722,7 +799,13 @@
 
   document.getElementById("questions").addEventListener("submit", function (ev) {
     var form = controlFrom(ev, "form");
-    if (!form || form.dataset.act !== "answer") return;
+    if (!form) return;
+    if (form.dataset.act === "edit-form") {
+      ev.preventDefault();
+      saveEdit(form);
+      return;
+    }
+    if (form.dataset.act !== "answer") return;
     ev.preventDefault();
     if (!who || busy) return;
     var text = new FormData(form).get("text");
@@ -738,9 +821,102 @@
       .then(function () { busy = false; });
   });
 
+  document.getElementById("questions").addEventListener("change", function (ev) {
+    var input = ev.target;
+    if (!input || input.type !== "file") return;
+    var form = input.closest("form");
+    if (!form || form.dataset.act !== "edit-form") return;
+    var note = form.querySelector(".edit-photo");
+    var file = input.files && input.files[0];
+    delete editImages[form.dataset.id];
+    if (!file) {
+      if (note) note.textContent = "不選新相片就保留原來的。";
+      return;
+    }
+    if (note) note.textContent = "正在讀取相片…";
+    compress(file).then(function (data) {
+      editImages[form.dataset.id] = data;
+      if (note) note.textContent = "已選新相片，儲存後會換上。";
+    }).catch(function (err) {
+      input.value = "";
+      if (note) note.textContent = err.message || "這張相片讀不到。";
+    });
+  });
+
+  function closeEditors(except) {
+    var forms = document.querySelectorAll("#questions form[data-act='edit-form']");
+    for (var i = 0; i < forms.length; i += 1) {
+      if (forms[i] !== except) forms[i].hidden = true;
+    }
+    editing = !!except && !except.hidden;
+  }
+
+  function saveEdit(form) {
+    if (!who || busy) return;
+    var qid = form.dataset.id || "";
+    var prompt = form.querySelector("input[name='prompt']").value.trim();
+    var answer = form.querySelector("input[name='answer']").value.trim();
+    var file = form.querySelector("input[type='file']");
+    var note = form.querySelector(".edit-photo");
+    if (!prompt) return setStatus("請寫下題目。", true);
+    if (!answer) return setStatus("請寫下正確答案。", true);
+    if ([...answer].length > 8) return setStatus("正確答案只可輸入一個簡單詞語。", true);
+    if (file.files && file.files[0] && !editImages[qid]) {
+      if (note) note.textContent = "相片還在處理，請再按儲存修改。";
+      return;
+    }
+    var save = form.querySelector("button[type='submit']");
+    busy = true;
+    save.disabled = true;
+    save.textContent = "正在儲存…";
+    var payload = { id: qid, prompt: prompt, answer: answer };
+    if (editImages[qid]) payload.image = editImages[qid];
+    api("/api/edit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function () {
+      delete editImages[qid];
+      editing = false;
+      lastSig = "";
+      setStatus("已修改這題。");
+      return reload(true).catch(function () { return null; });
+    }).catch(function (err) {
+      if (save.isConnected) {
+        save.disabled = false;
+        save.textContent = "儲存修改";
+      }
+      setStatus(err.message || "未能修改。", true);
+    }).then(function () { busy = false; });
+  }
+
   document.getElementById("questions").addEventListener("click", function (ev) {
     var button = controlFrom(ev, "button");
-    if (!button || button.dataset.act !== "delete" || !who || busy) return;
+    if (!button || !who || busy) return;
+    if (button.dataset.act === "edit") {
+      var article = button.closest("article");
+      var form = article ? article.querySelector("form[data-act='edit-form']") : null;
+      if (!form) return;
+      var open = form.hidden;
+      closeEditors(null);
+      if (open) {
+        form.hidden = false;
+        editing = true;
+        var field = form.querySelector("input[name='prompt']");
+        if (field) field.focus();
+      }
+      return;
+    }
+    if (button.dataset.act === "cancel-edit") {
+      var editor = button.closest("form");
+      if (editor) {
+        editor.hidden = true;
+        delete editImages[editor.dataset.id];
+      }
+      editing = false;
+      return;
+    }
+    if (button.dataset.act !== "delete") return;
     var qid = button.dataset.id || "";
     if (!qid || qid === "teacher-digest") return;
     ev.preventDefault();
@@ -772,12 +948,13 @@
 
   window.addEventListener("hashchange", function () {
     if (!who || busy || typing()) return;
+    editing = false;
     lastSig = "";
     reload().catch(noteLogin);
   });
 
   setInterval(function () {
-    if (!who || busy || typing() || document.hidden) return;
+    if (!who || busy || typing() || editing || document.hidden) return;
     reload().catch(noteLogin);
   }, 8000);
 
