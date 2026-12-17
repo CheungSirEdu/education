@@ -603,6 +603,8 @@
         who = { klass: student.klass, no: student.no, name: student.name, id: row.id };
         try { sessionStorage.removeItem("ai-photo-teacher-token"); } catch (err) {}
       }
+      var active = document.activeElement;
+      if (active && active.blur) active.blur();
       busy = false;
       refreshGate();
       if (location.hash !== "#/") location.hash = "#/";
