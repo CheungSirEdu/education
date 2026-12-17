@@ -522,7 +522,7 @@
         </button>
         <button class="level alt" type="button" data-level="2">
           <strong>第2關</strong>
-          <span>有牆擋住　食一粒心心</span>
+          <span>有牆擋住　心心好遠，磚會擋住</span>
         </button>
         <button class="level green" type="button" data-level="3">
           <strong>第3關</strong>
@@ -600,11 +600,11 @@
       { where: "body", parity: "odd", hearts: 1, extraSteps: 0 }
     ],
     2: [
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1 },
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1 },
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2 },
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1 },
-      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2 }
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 8, minBrickDist: 3, blockBetween: true },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 8, minBrickDist: 3, blockBetween: true },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2, minOpen: 8, minBrickDist: 3, blockBetween: true },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 8, minBrickDist: 3, blockBetween: true },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2, minOpen: 8, minBrickDist: 3, blockBetween: true }
     ],
     3: [
       { where: "corner", parity: "odd", hearts: 2, extraSteps: 2 },
@@ -930,14 +930,33 @@
     return null;
   }
 
+  function brickDist(start, cell, extra) {
+    return distOf(start, [cell], extra || []);
+  }
+
+  function betweenStartAndHeart(start, hearts, cell) {
+    for (var i = 0; i < hearts.length; i++) {
+      var c0 = Math.min(start.c, hearts[i].c);
+      var c1 = Math.max(start.c, hearts[i].c);
+      var r0 = Math.min(start.r, hearts[i].r);
+      var r1 = Math.max(start.r, hearts[i].r);
+      if (cell.c === start.c && cell.r === start.r) continue;
+      if (cell.c === hearts[i].c && cell.r === hearts[i].r) continue;
+      if (cell.c >= c0 && cell.c <= c1 && cell.r >= r0 && cell.r <= r1) return true;
+    }
+    return false;
+  }
+
   function makeWall(spec) {
     var cells = walkCells();
-    for (var attempt = 0; attempt < 220; attempt++) {
+    var limit = spec.minOpen ? 700 : 220;
+    for (var attempt = 0; attempt < limit; attempt++) {
       var start = cells[randInt(cells.length)];
       var hearts = pickHearts(cells, start, spec.hearts);
       if (!hearts) continue;
       var dOpen = distOf(start, hearts, []);
       if (dOpen === null || dOpen < spec.hearts) continue;
+      if (spec.minOpen && dOpen < spec.minOpen) continue;
       var target = dOpen + spec.extraSteps;
       var extra = [];
       var guard = 0;
@@ -948,9 +967,16 @@
         var candMap = allShortestCells(start, hearts, extra);
         var cands = [];
         for (var ck in candMap) cands.push(candMap[ck]);
-        shuffleInPlace(cands);
+        cands.sort(function (a, b) {
+          return (brickDist(start, b, extra) || 0) - (brickDist(start, a, extra) || 0);
+        });
         var placed = null;
         for (var ci = 0; ci < cands.length; ci++) {
+          if (spec.minBrickDist) {
+            var away = brickDist(start, cands[ci], []);
+            if (away === null || away < spec.minBrickDist) continue;
+          }
+          if (spec.blockBetween && !betweenStartAndHeart(start, hearts, cands[ci])) continue;
           var trial = extra.concat([cands[ci]]);
           var d2 = distOf(start, hearts, trial);
           if (d2 === null || d2 <= cur || d2 > target) continue;
@@ -1077,8 +1103,16 @@
     var open = distOf(level.start, hearts, []);
     if (spec.extraSteps > 0) {
       if (!level.extra.length) problems.push("冇磚");
+      if (spec.minOpen && (open === null || open < spec.minOpen)) problems.push("心心不夠遠");
       if (open === null || open >= d) problems.push("磚冇令路變長");
       if (open !== null && d !== open + spec.extraSteps) problems.push("兜路應加 " + spec.extraSteps);
+      if (spec.minBrickDist) {
+        for (var farI = 0; farI < level.extra.length; farI++) {
+          var away = distOf(level.start, [level.extra[farI]], []);
+          if (away === null || away < spec.minBrickDist) problems.push("磚不夠遠");
+          if (spec.blockBetween && !betweenStartAndHeart(level.start, hearts, level.extra[farI])) problems.push("磚唔喺去路中間");
+        }
+      }
       for (var i = 0; i < level.extra.length; i++) {
         var without = [];
         for (var j = 0; j < level.extra.length; j++) if (j !== i) without.push(level.extra[j]);
