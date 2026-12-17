@@ -425,17 +425,18 @@
       <div class="levels">
         <button class="level" type="button" data-level="1">
           <strong>第1關</strong>
-          <span>自由行　五個小關　各五次機會</span>
+          <span>自由行　小關1至3兩粒心心，4至5三粒</span>
         </button>
         <button class="level alt" type="button" data-level="2">
           <strong>第2關</strong>
-          <span>有牆擋住　五個小關</span>
+          <span>有牆擋住　小關1至3兩粒心心，4至5三粒</span>
         </button>
         <button class="level green" type="button" data-level="3">
           <strong>第3關</strong>
-          <span>要繞更遠　五個小關</span>
+          <span>要繞更遠　小關1至3兩粒心心，4至5三粒</span>
         </button>
       </div>
+      <button type="button" class="change" id="menuTeacher">老師後台</button>
     </div>
   </div>
 
@@ -495,28 +496,28 @@
     { id: 2, stageCount: 5 },
     { id: 3, stageCount: 5 }
   ];
-  // openMin 係冇磚時最短步數。targetMin 大過 openMin，磚先算真係要兜路。
+  // hearts 係要食晒幾粒。extraSteps 係橙色磚令最短「行」多幾次。機會永遠係最短加 3。
   var STAGE_SPECS = {
     1: [
-      { where: "body", parity: "even", openMin: 2, targetMin: 2 },
-      { where: "body", parity: "even", openMin: 2, targetMin: 2 },
-      { where: "body", parity: "even", openMin: 2, targetMin: 2 },
-      { where: "body", parity: "odd", openMin: 2, targetMin: 2 },
-      { where: "body", parity: "odd", openMin: 2, targetMin: 2 }
+      { where: "body", parity: "even", hearts: 2, extraSteps: 0 },
+      { where: "body", parity: "even", hearts: 2, extraSteps: 0 },
+      { where: "body", parity: "even", hearts: 2, extraSteps: 0 },
+      { where: "body", parity: "odd", hearts: 3, extraSteps: 0 },
+      { where: "body", parity: "odd", hearts: 3, extraSteps: 0 }
     ],
     2: [
-      { where: "corner", parity: "odd", openMin: 2, targetMin: 3 },
-      { where: "corner", parity: "odd", openMin: 2, targetMin: 3 },
-      { where: "corner", parity: "odd", openMin: 2, targetMin: 4 },
-      { where: "corner", parity: "odd", openMin: 3, targetMin: 4 },
-      { where: "corner", parity: "odd", openMin: 3, targetMin: 5 }
+      { where: "corner", parity: "odd", hearts: 2, extraSteps: 1 },
+      { where: "corner", parity: "odd", hearts: 2, extraSteps: 1 },
+      { where: "corner", parity: "odd", hearts: 2, extraSteps: 2 },
+      { where: "corner", parity: "odd", hearts: 3, extraSteps: 1 },
+      { where: "corner", parity: "odd", hearts: 3, extraSteps: 2 }
     ],
     3: [
-      { where: "corner", parity: "odd", openMin: 2, targetMin: 4 },
-      { where: "corner", parity: "odd", openMin: 3, targetMin: 5 },
-      { where: "corner", parity: "odd", openMin: 2, targetMin: 5 },
-      { where: "corner", parity: "odd", openMin: 3, targetMin: 5 },
-      { where: "corner", parity: "odd", openMin: 4, targetMin: 6 }
+      { where: "corner", parity: "odd", hearts: 2, extraSteps: 2 },
+      { where: "corner", parity: "odd", hearts: 3, extraSteps: 2 },
+      { where: "corner", parity: "odd", hearts: 2, extraSteps: 3 },
+      { where: "corner", parity: "odd", hearts: 3, extraSteps: 2 },
+      { where: "corner", parity: "odd", hearts: 3, extraSteps: 2 }
     ]
   };
 
@@ -564,6 +565,8 @@
     bumpT: 0,
     bumpVec: { x: 0, y: 1 },
     eatT: 0,
+    eatenMask: 0,
+    eatAt: null,
     returnPath: null,
     holdShot: false,
     picked: null,
@@ -593,8 +596,30 @@
     return isExtra(c, r, extra);
   }
 
-  function movePath(c, r, dx, dy, extra, heart) {
+  function heartList(level) {
+    if (level.hearts && level.hearts.length) return level.hearts;
+    if (level.heart) return [level.heart];
+    return [];
+  }
+
+  function stopsOf(hearts, mask) {
+    var stops = [];
+    for (var i = 0; i < hearts.length; i++) {
+      if ((mask & (1 << i)) === 0) stops.push(hearts[i]);
+    }
+    return stops;
+  }
+
+  function heartBitAt(hearts, c, r) {
+    for (var i = 0; i < hearts.length; i++) {
+      if (hearts[i].c === c && hearts[i].r === r) return 1 << i;
+    }
+    return 0;
+  }
+
+  function movePath(c, r, dx, dy, extra, stops) {
     var path = [{ c: c, r: r }];
+    var list = !stops ? null : (stops.c !== undefined ? [stops] : stops);
     for (var i = 0; i < 2; i++) {
       var nc = c + dx;
       var nr = r + dy;
@@ -602,7 +627,7 @@
       c = nc;
       r = nr;
       path.push({ c: c, r: r });
-      if (heart && c === heart.c && r === heart.r) break;
+      if (list && heartBitAt(list, c, r)) break;
     }
     return path;
   }
@@ -620,23 +645,27 @@
 
   function shortest(level) {
     var extra = level.extra || [];
-    var q = [{ c: level.start.c, r: level.start.r, dist: 0, from: null, dir: null }];
+    var hearts = heartList(level);
+    var goal = (1 << hearts.length) - 1;
+    var q = [{ c: level.start.c, r: level.start.r, mask: 0, dist: 0, from: null, dir: null }];
     var seen = {};
-    seen[keyOf(level.start)] = true;
+    seen[level.start.c + "," + level.start.r + "#0"] = true;
     var head = 0;
     var orth = [[0, -1], [1, 0], [0, 1], [-1, 0]];
     while (head < q.length) {
       var cur = q[head];
       head += 1;
-      if (cur.c === level.heart.c && cur.r === level.heart.r) return cur;
+      if (cur.mask === goal) return cur;
+      var stops = stopsOf(hearts, cur.mask);
       for (var i = 0; i < orth.length; i++) {
-        var path = movePath(cur.c, cur.r, orth[i][0], orth[i][1], extra, level.heart);
+        var path = movePath(cur.c, cur.r, orth[i][0], orth[i][1], extra, stops);
         if (path.length < 2) continue;
         var end = path[path.length - 1];
-        var k = keyOf(end);
+        var mask = cur.mask | heartBitAt(hearts, end.c, end.r);
+        var k = end.c + "," + end.r + "#" + mask;
         if (seen[k]) continue;
         seen[k] = true;
-        q.push({ c: end.c, r: end.r, dist: cur.dist + 1, from: cur, dir: orth[i] });
+        q.push({ c: end.c, r: end.r, mask: mask, dist: cur.dist + 1, from: cur, dir: orth[i] });
       }
     }
     return null;
@@ -669,57 +698,66 @@
 
   function randInt(n) { return Math.floor(Math.random() * n); }
 
-  function distOf(start, heart, extra) {
-    var node = shortest({ start: start, heart: heart, extra: extra });
+  function distOf(start, hearts, extra) {
+    var node = shortest({ start: start, hearts: hearts, extra: extra });
     return node ? node.dist : null;
   }
 
-  function allShortestCells(start, heart, extra) {
-    var target = distOf(start, heart, extra);
+  function allShortestCells(start, hearts, extra) {
     var cells = {};
+    var goal = (1 << hearts.length) - 1;
+    var target = distOf(start, hearts, extra);
     if (target === null) return cells;
     var orth = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-    var q = [start];
+    var q = [{ c: start.c, r: start.r, mask: 0 }];
     var seen = {};
     var prev = {};
-    seen[keyOf(start)] = 0;
-    prev[keyOf(start)] = [];
+    var sk0 = start.c + "," + start.r + "#0";
+    seen[sk0] = 0;
+    prev[sk0] = [];
     var head = 0;
     while (head < q.length) {
       var cur = q[head];
       head += 1;
-      var d = seen[keyOf(cur)];
-      if (d >= target) continue;
+      var sk = cur.c + "," + cur.r + "#" + cur.mask;
+      var d = seen[sk];
+      if (cur.mask === goal || d >= target) continue;
+      var stops = stopsOf(hearts, cur.mask);
       for (var i = 0; i < orth.length; i++) {
-        var path = movePath(cur.c, cur.r, orth[i][0], orth[i][1], extra, heart);
+        var path = movePath(cur.c, cur.r, orth[i][0], orth[i][1], extra, stops);
         if (path.length < 2) continue;
         var end = path[path.length - 1];
+        var mask = cur.mask | heartBitAt(hearts, end.c, end.r);
         var nd = d + 1;
-        var ek = keyOf(end);
+        if (nd > target) continue;
+        var ek = end.c + "," + end.r + "#" + mask;
         if (seen[ek] !== undefined && seen[ek] < nd) continue;
         if (seen[ek] === undefined) {
           seen[ek] = nd;
           prev[ek] = [];
-          q.push(end);
+          q.push({ c: end.c, r: end.r, mask: mask });
         }
-        if (seen[ek] === nd) prev[ek].push({ from: cur, between: path.slice(1) });
+        if (seen[ek] === nd) prev[ek].push({ fromKey: sk, between: path.slice(1) });
       }
     }
-    var stack = [{ node: heart, d: target }];
+    var stack = [];
+    var goalTail = "#" + goal;
+    for (var key in seen) {
+      if (seen[key] === target && key.slice(-goalTail.length) === goalTail) stack.push(key);
+    }
     var used = {};
     while (stack.length) {
       var item = stack.pop();
-      var mark = keyOf(item.node) + "@" + item.d;
-      if (used[mark]) continue;
-      used[mark] = true;
-      var links = prev[keyOf(item.node)] || [];
+      if (used[item]) continue;
+      used[item] = true;
+      var links = prev[item] || [];
       for (var j = 0; j < links.length; j++) {
         var between = links[j].between;
         for (var b = 0; b < between.length; b++) {
           var cell = between[b];
-          if (keyOf(cell) !== keyOf(heart) && keyOf(cell) !== keyOf(start)) cells[keyOf(cell)] = cell;
+          if (!heartBitAt(hearts, cell.c, cell.r) && !(cell.c === start.c && cell.r === start.r)) cells[keyOf(cell)] = cell;
         }
-        if (seen[keyOf(links[j].from)] === item.d - 1) stack.push({ node: links[j].from, d: item.d - 1 });
+        if (!used[links[j].fromKey]) stack.push(links[j].fromKey);
       }
     }
     return cells;
@@ -733,15 +771,18 @@
       node = node.from;
     }
     dirs.reverse();
+    var hearts = heartList(level);
+    var mask = 0;
     var cells = {};
     var c = level.start.c;
     var r = level.start.r;
     for (var i = 0; i < dirs.length; i++) {
-      var path = movePath(c, r, dirs[i][0], dirs[i][1], level.extra, level.heart);
+      var path = movePath(c, r, dirs[i][0], dirs[i][1], level.extra, stopsOf(hearts, mask));
       for (var k = 1; k < path.length; k++) cells[keyOf(path[k])] = path[k];
       var end = path[path.length - 1];
       c = end.c;
       r = end.r;
+      mask |= heartBitAt(hearts, c, r);
     }
     return cells;
   }
@@ -756,20 +797,40 @@
     return list;
   }
 
-  function makeOpen(openMin) {
+  function pickHearts(cells, start, count) {
+    var hearts = [];
+    var used = {};
+    used[keyOf(start)] = true;
+    for (var h = 0; h < count; h++) {
+      var pick = null;
+      for (var t = 0; t < 40; t++) {
+        var cell = cells[randInt(cells.length)];
+        if (used[keyOf(cell)]) continue;
+        if (cell.c === start.c || cell.r === start.r) continue;
+        pick = cell;
+        break;
+      }
+      if (!pick) return null;
+      used[keyOf(pick)] = true;
+      hearts.push({ c: pick.c, r: pick.r });
+    }
+    return hearts;
+  }
+
+  function makeOpen(heartCount) {
     var cells = walkCells();
     for (var attempt = 0; attempt < 400; attempt++) {
       var start = cells[randInt(cells.length)];
-      var heart = cells[randInt(cells.length)];
-      if (keyOf(start) === keyOf(heart)) continue;
-      if (start.c === heart.c || start.r === heart.r) continue;
-      if (distOf(start, heart, []) !== openMin) continue;
+      var hearts = pickHearts(cells, start, heartCount);
+      if (!hearts) continue;
+      var d = distOf(start, hearts, []);
+      if (d === null || d < heartCount) continue;
       return {
         start: { c: start.c, r: start.r },
-        heart: { c: heart.c, r: heart.r },
+        hearts: hearts,
         extra: [],
-        min: openMin,
-        chances: openMin + 3
+        min: d,
+        chances: d + 3
       };
     }
     return null;
@@ -777,27 +838,28 @@
 
   function makeWall(spec) {
     var cells = walkCells();
-    for (var attempt = 0; attempt < 280; attempt++) {
+    for (var attempt = 0; attempt < 220; attempt++) {
       var start = cells[randInt(cells.length)];
-      var heart = cells[randInt(cells.length)];
-      if (keyOf(start) === keyOf(heart)) continue;
-      if (start.c === heart.c || start.r === heart.r) continue;
-      if (distOf(start, heart, []) !== spec.openMin) continue;
+      var hearts = pickHearts(cells, start, spec.hearts);
+      if (!hearts) continue;
+      var dOpen = distOf(start, hearts, []);
+      if (dOpen === null || dOpen < spec.hearts) continue;
+      var target = dOpen + spec.extraSteps;
       var extra = [];
       var guard = 0;
       var failed = false;
-      while (distOf(start, heart, extra) < spec.targetMin && guard < 8) {
+      while (distOf(start, hearts, extra) < target && guard < 8) {
         guard += 1;
-        var cur = distOf(start, heart, extra);
-        var candMap = allShortestCells(start, heart, extra);
+        var cur = distOf(start, hearts, extra);
+        var candMap = allShortestCells(start, hearts, extra);
         var cands = [];
         for (var ck in candMap) cands.push(candMap[ck]);
         shuffleInPlace(cands);
         var placed = null;
         for (var ci = 0; ci < cands.length; ci++) {
           var trial = extra.concat([cands[ci]]);
-          var d2 = distOf(start, heart, trial);
-          if (d2 === null || d2 <= cur || d2 > spec.targetMin) continue;
+          var d2 = distOf(start, hearts, trial);
+          if (d2 === null || d2 <= cur || d2 > target) continue;
           placed = cands[ci];
           break;
         }
@@ -805,31 +867,30 @@
         extra.push(placed);
       }
       if (failed) continue;
-      var dOpen = distOf(start, heart, []);
-      var dWall = distOf(start, heart, extra);
-      if (dOpen !== spec.openMin || dWall !== spec.targetMin || !extra.length) continue;
+      var dWall = distOf(start, hearts, extra);
+      if (dWall !== target || !extra.length) continue;
       var necessary = true;
       for (var bi = 0; bi < extra.length; bi++) {
         var without = [];
         for (var bj = 0; bj < extra.length; bj++) if (bj !== bi) without.push(extra[bj]);
-        var dw = distOf(start, heart, without);
+        var dw = distOf(start, hearts, without);
         if (dw === null || dw >= dWall) { necessary = false; break; }
       }
       if (!necessary) continue;
-      var oldMap = allShortestCells(start, heart, []);
-      var fresh = { start: start, heart: heart, extra: extra, northTurns: 0 };
+      var oldMap = allShortestCells(start, hearts, []);
+      var fresh = { start: start, hearts: hearts, extra: extra, northTurns: 0 };
       var newMap = cellsOfRoute(fresh);
       var detour = false;
       for (var nk in newMap) {
-        if (nk !== keyOf(heart) && nk !== keyOf(start) && !oldMap[nk]) detour = true;
+        if (!heartBitAt(hearts, newMap[nk].c, newMap[nk].r) && nk !== keyOf(start) && !oldMap[nk]) detour = true;
       }
       if (!detour) continue;
       return {
         start: { c: start.c, r: start.r },
-        heart: { c: heart.c, r: heart.r },
+        hearts: hearts,
         extra: extra.map(function (p) { return { c: p.c, r: p.r }; }),
-        min: spec.targetMin,
-        chances: spec.targetMin + 3
+        min: target,
+        chances: target + 3
       };
     }
     return null;
@@ -848,17 +909,24 @@
   function buildStage(id, index) {
     var spec = STAGE_SPECS[id][index];
     var body = null;
-    for (var t = 0; t < 4 && !body; t++) {
-      body = spec.targetMin > spec.openMin ? makeWall(spec) : makeOpen(spec.openMin);
+    for (var t = 0; t < 6 && !body; t++) {
+      body = spec.extraSteps > 0 ? makeWall(spec) : makeOpen(spec.hearts);
     }
     if (!body) {
-      body = makeOpen(2) || {
+      var fallbackHearts = [{ c: 7, r: 3 }, { c: 3, r: 7 }];
+      if (spec.hearts > 2) fallbackHearts.push({ c: 7, r: 7 });
+      body = makeOpen(spec.hearts) || {
         start: { c: 5, r: 5 },
-        heart: { c: 7, r: 3 },
+        hearts: fallbackHearts,
         extra: [],
-        min: 2,
-        chances: 5
+        min: 4,
+        chances: 7
       };
+      var fallbackDist = distOf(body.start, body.hearts, body.extra);
+      if (fallbackDist !== null) {
+        body.min = fallbackDist;
+        body.chances = fallbackDist + 3;
+      }
     }
     body.where = spec.where;
     body.northTurns = pickTurns(spec.parity);
@@ -898,28 +966,37 @@
 
   function checkLevel(level, spec) {
     var problems = [];
+    var hearts = heartList(level);
     var node = shortest(level);
     var d = node ? node.dist : -1;
+    if (hearts.length !== spec.hearts) problems.push("心心應有 " + spec.hearts + " 粒");
     if (isBlock(level.start.c, level.start.r, level.extra)) problems.push("起點是牆");
-    if (isBlock(level.heart.c, level.heart.r, level.extra)) problems.push("心心是牆");
+    for (var h = 0; h < hearts.length; h++) {
+      if (isBlock(hearts[h].c, hearts[h].r, level.extra)) problems.push("心心是牆");
+      if (hearts[h].c === level.start.c || hearts[h].r === level.start.r) problems.push("心心同起點同行或同列");
+      for (var h2 = h + 1; h2 < hearts.length; h2++) {
+        if (hearts[h].c === hearts[h2].c && hearts[h].r === hearts[h2].r) problems.push("心心重疊");
+      }
+    }
     if (!node) problems.push("去不到心心");
     else if (d !== level.min) problems.push("最短應是 " + level.min + " 實際 " + d);
     if (level.chances !== level.min + 3) problems.push("機會應是最短加三");
-    var open = distOf(level.start, level.heart, []);
-    if (spec.targetMin > spec.openMin) {
+    var open = distOf(level.start, hearts, []);
+    if (spec.extraSteps > 0) {
       if (!level.extra.length) problems.push("冇磚");
       if (open === null || open >= d) problems.push("磚冇令路變長");
+      if (open !== null && d !== open + spec.extraSteps) problems.push("兜路應加 " + spec.extraSteps);
       for (var i = 0; i < level.extra.length; i++) {
         var without = [];
         for (var j = 0; j < level.extra.length; j++) if (j !== i) without.push(level.extra[j]);
-        var dw = distOf(level.start, level.heart, without);
+        var dw = distOf(level.start, hearts, without);
         if (dw === null || dw >= d) problems.push("有磚冇用");
       }
-      var oldMap = allShortestCells(level.start, level.heart, []);
+      var oldMap = allShortestCells(level.start, hearts, []);
       var newMap = cellsOfRoute(level);
       var detour = false;
       for (var nk in newMap) {
-        if (nk !== keyOf(level.heart) && nk !== keyOf(level.start) && !oldMap[nk]) detour = true;
+        if (!heartBitAt(hearts, newMap[nk].c, newMap[nk].r) && nk !== keyOf(level.start) && !oldMap[nk]) detour = true;
       }
       if (!detour) problems.push("冇兜路");
     } else if (level.extra.length) problems.push("唔應該有磚");
@@ -940,12 +1017,12 @@
         for (var i = 0; i < STAGE_SPECS[id].length; i++) {
           var level = buildStage(id, i);
           var problems = checkLevel(level, STAGE_SPECS[id][i]);
-          var sig = keyOf(level.start) + ">" + keyOf(level.heart) + "/" + level.northTurns + "/" + level.extra.map(keyOf).join(".");
+          var sig = keyOf(level.start) + ">" + heartList(level).map(keyOf).join("+") + "/" + level.northTurns + "/" + level.extra.map(keyOf).join(".");
           sigs[sig] = (sigs[sig] || 0) + 1;
           if (round === 0) {
             var nv = DIRS[level.northTurns];
             var aim = (nv.dy < 0 ? "上" : nv.dy > 0 ? "下" : "") + (nv.dx > 0 ? "右" : nv.dx < 0 ? "左" : "");
-            lines.push("第" + id + "關小關" + (i + 1) + " 北" + aim + " 起點" + keyOf(level.start) + " 心心" + keyOf(level.heart) + " 磚" + level.extra.length + " 最短" + level.min + " 機會" + level.chances + " 路" + routeNames(level).join("、"));
+            lines.push("第" + id + "關小關" + (i + 1) + " 北" + aim + " 起點" + keyOf(level.start) + " 心心" + heartList(level).map(keyOf).join("、") + " 磚" + level.extra.length + " 最短" + level.min + " 機會" + level.chances + " 路" + routeNames(level).join("、"));
           }
           if (problems.length) {
             bad += 1;
@@ -1037,16 +1114,30 @@
     el.appendChild(document.createTextNode("次機會"));
   }
 
+  function heartsLeftCount() {
+    var hearts = heartList(state.level || {});
+    var n = 0;
+    for (var i = 0; i < hearts.length; i++) {
+      if ((state.eatenMask & (1 << i)) === 0) n += 1;
+    }
+    return n;
+  }
+
   function startAsk() {
     state.mode = "ask";
     state.expr = "normal";
     state.picked = null;
+    state.eatAt = null;
     dirSelect.value = "";
     clearFlash();
     setButtons(true);
     showChances();
     updateHintButton();
-    setText("question", "選一個方向，幫小志行去心心。");
+    var left = heartsLeftCount();
+    var total = heartList(state.level).length;
+    setText("question", left === total
+      ? "選一個方向，幫小志食晒 " + total + " 粒心心。"
+      : "仲有 " + left + " 粒心心。選一個方向。");
     setText("hint", compassHint());
   }
 
@@ -1070,12 +1161,22 @@
     updateHintButton();
   }
 
+  function beginNibble() {
+    state.mode = "nibble";
+    state.eatT = 0;
+    state.expr = "happy";
+    var left = heartsLeftCount();
+    setText("question", "食到一粒！仲有 " + left + " 粒心心。");
+    setText("hint", "");
+    blip(523, 0.1, "triangle", 0.04);
+  }
+
   function beginEat() {
     state.mode = "eat";
     state.eatT = 0;
     state.expr = "happy";
     state.won = true;
-    setText("question", "小志食到心心！");
+    setText("question", "小志食晒心心！");
     setText("hint", "");
     blip(523, 0.12, "triangle", 0.05);
     setTimeout(function () { blip(659, 0.12, "triangle", 0.05); }, 120);
@@ -1113,7 +1214,8 @@
       beginBump(screen, "斜向有牆，不能這樣行。");
       return;
     }
-    var path = movePath(state.c, state.r, step.dx, step.dy, state.level.extra, state.level.heart);
+    var hearts = heartList(state.level);
+    var path = movePath(state.c, state.r, step.dx, step.dy, state.level.extra, stopsOf(hearts, state.eatenMask));
     if (path.length < 2) {
       flash(compass, false);
       blip(196, 0.18, "square", 0.03);
@@ -1122,12 +1224,17 @@
     }
     flash(compass, true);
     var end = path[path.length - 1];
-    var reached = end.c === state.level.heart.c && end.r === state.level.heart.r;
-    setText("question", reached ? "向" + name + "走，去食心心。" : "向" + name + "走。");
+    var bit = heartBitAt(hearts, end.c, end.r);
+    var ate = bit && (state.eatenMask & bit) === 0;
+    setText("question", ate ? "向" + name + "走，去食心心。" : "向" + name + "走。");
     blip(660, 0.08, "sine", 0.04);
     beginWalk(path, function () {
-      if (reached) beginEat();
-      else if (state.chances <= 0) showFail();
+      if (ate) {
+        state.eatenMask |= bit;
+        state.eatAt = { c: end.c, r: end.r };
+        if (heartsLeftCount() === 0) beginEat();
+        else beginNibble();
+      } else if (state.chances <= 0) showFail();
       else startAsk();
     });
   }
@@ -1137,7 +1244,7 @@
     var more = state.stageIndex + 1 < chapter.stageCount;
     var lastChapter = chapter.id === CHAPTERS[CHAPTERS.length - 1].id;
     var btn = document.getElementById("btnNext");
-    var msg = more ? "小志食到心心了！" : (lastChapter ? "三關都完成了。" : "第" + chapter.id + "關完成了！");
+    var msg = more ? "小志食晒心心了！" : (lastChapter ? "三關都完成了。" : "第" + chapter.id + "關完成了！");
     state.won = true;
     document.getElementById("doneText").classList.remove("fail");
     setText("doneText", msg);
@@ -1184,6 +1291,8 @@
     state.expr = "normal";
     state.holdShot = false;
     state.eatT = 0;
+    state.eatenMask = 0;
+    state.eatAt = null;
     state.picked = null;
     document.getElementById("doneText").classList.remove("fail");
     document.getElementById("askbox").hidden = false;
@@ -1197,8 +1306,11 @@
     state.targetFace = { x: 0, y: 1 };
     resizeCanvas();
     if (shot === "eat") {
-      state.c = level.heart.c;
-      state.r = level.heart.r;
+      var lastHeart = heartList(level)[heartList(level).length - 1];
+      state.c = lastHeart.c;
+      state.r = lastHeart.r;
+      state.eatenMask = (1 << heartList(level).length) - 1;
+      state.eatAt = { c: lastHeart.c, r: lastHeart.r };
       state.mode = "eat";
       state.eatT = 420;
       state.expr = "happy";
@@ -1206,7 +1318,7 @@
       state.holdShot = true;
       setButtons(false);
       showChances();
-      setText("question", "小志食到心心！");
+      setText("question", "小志食晒心心！");
       setText("hint", "");
     } else {
       startAsk();
@@ -1285,6 +1397,14 @@
         if (state.chances <= 0) showFail();
         else startAsk();
       }
+    } else if (state.mode === "nibble") {
+      state.eatT += dt;
+      if (state.eatT > 520) {
+        state.eatAt = null;
+        state.expr = "normal";
+        if (state.chances <= 0) showFail();
+        else startAsk();
+      }
     } else if (state.mode === "eat") {
       state.eatT += dt;
       if (state.eatT > 980) showDone();
@@ -1343,7 +1463,7 @@
         var screen = screenOf(i, state.level.northTurns);
         var step = DIRS[screen];
         if (step.dx !== 0 && step.dy !== 0) continue;
-        var path = movePath(state.c, state.r, step.dx, step.dy, state.level.extra, state.level.heart);
+        var path = movePath(state.c, state.r, step.dx, step.dy, state.level.extra, stopsOf(heartList(state.level), state.eatenMask));
         if (path.length < 2) { wall = i; break; }
       }
       choose(wall);
@@ -1782,16 +1902,21 @@
       }
     }
 
-    var heartPt = toPx(state.level.heart.c, state.level.heart.r);
     var heroPt = toPx(state.c, state.r);
-    var showHeart = !(state.mode === "done" && state.won);
-    if (showHeart) {
-      var bobH = Math.sin(state.walkTime / 220) * tile * 0.04;
+    var hearts = heartList(state.level);
+    for (var hi = 0; hi < hearts.length; hi++) {
+      var eaten = (state.eatenMask & (1 << hi)) !== 0;
+      var anim = state.eatAt && state.eatAt.c === hearts[hi].c && state.eatAt.r === hearts[hi].r
+        && (state.mode === "eat" || state.mode === "nibble");
+      if (eaten && !anim) continue;
+      if (state.mode === "done" && state.won) continue;
+      var heartPt = toPx(hearts[hi].c, hearts[hi].r);
+      var bobH = Math.sin(state.walkTime / 220 + hi) * tile * 0.04;
       var scale = 1;
       var hx = heartPt.x;
       var hy = heartPt.y + bobH;
-      if (state.mode === "eat" || (state.mode === "done" && state.eatT)) {
-        var k = Math.min(1, state.eatT / 800);
+      if (anim) {
+        var k = Math.min(1, state.eatT / (state.mode === "nibble" ? 420 : 800));
         scale = 1 - k;
         hx = heartPt.x + (heroPt.x - heartPt.x) * k;
         hy = heartPt.y + (heroPt.y - heartPt.y) * k;
@@ -1904,10 +2029,19 @@
 
   function readWho() {
     try {
-      var saved = JSON.parse(sessionStorage.getItem("directions-who") || "null");
+      var saved = JSON.parse(localStorage.getItem("directions-who") || "null");
       if (saved && saved.className && saved.no) return saved;
     } catch (err) {}
+    try {
+      var sessionSaved = JSON.parse(sessionStorage.getItem("directions-who") || "null");
+      if (sessionSaved && sessionSaved.className && sessionSaved.no) return sessionSaved;
+    } catch (err2) {}
     return null;
+  }
+
+  function saveWho(who) {
+    try { localStorage.setItem("directions-who", JSON.stringify(who)); } catch (err) {}
+    try { sessionStorage.setItem("directions-who", JSON.stringify(who)); } catch (err2) {}
   }
 
   function showWho(who) {
@@ -1940,7 +2074,7 @@
       return;
     }
     var who = { className: className, no: no };
-    sessionStorage.setItem("directions-who", JSON.stringify(who));
+    saveWho(who);
     gateMsg.textContent = "";
     showWho(who);
     gateEl.hidden = true;
@@ -2283,6 +2417,7 @@
   }
 
   document.getElementById("teacherLink").addEventListener("click", showTeacher);
+  document.getElementById("menuTeacher").addEventListener("click", showTeacher);
   document.getElementById("teacherBack").addEventListener("click", showGate);
   document.getElementById("teacherLeave").addEventListener("click", showGate);
   document.getElementById("teacherGo").addEventListener("click", unlockTeacher);
