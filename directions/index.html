@@ -518,7 +518,7 @@
       <div class="levels">
         <button class="level" type="button" data-level="1">
           <strong>第1關</strong>
-          <span>自由行　五步之內，食一粒心心</span>
+          <span>自由行　三步之內，食一粒心心</span>
         </button>
         <button class="level alt" type="button" data-level="2">
           <strong>第2關</strong>
@@ -591,14 +591,14 @@
     { id: 3, stageCount: 5 }
   ];
   // hearts 係要食晒幾粒。extraSteps 係橙色磚令最短「行」多幾次。機會永遠係最短加 3。
-  // 心心唔可以同起點同行或同列，所以第一下食唔到。每一關完成都係五步之內。
+  // 心心唔可以同起點同行或同列，所以第一下食唔到。第一關三步之內，其餘關卡五步之內。
   var STAGE_SPECS = {
     1: [
-      { where: "body", parity: "even", hearts: 1, extraSteps: 0, maxFinish: 5 },
-      { where: "body", parity: "even", hearts: 1, extraSteps: 0, maxFinish: 5 },
-      { where: "body", parity: "even", hearts: 1, extraSteps: 0, maxFinish: 5 },
-      { where: "body", parity: "odd", hearts: 1, extraSteps: 0, maxFinish: 5 },
-      { where: "body", parity: "odd", hearts: 1, extraSteps: 0, maxFinish: 5 }
+      { where: "body", parity: "even", hearts: 1, extraSteps: 0, maxFinish: 3 },
+      { where: "body", parity: "even", hearts: 1, extraSteps: 0, maxFinish: 3 },
+      { where: "body", parity: "even", hearts: 1, extraSteps: 0, maxFinish: 3 },
+      { where: "body", parity: "odd", hearts: 1, extraSteps: 0, maxFinish: 3 },
+      { where: "body", parity: "odd", hearts: 1, extraSteps: 0, maxFinish: 3 }
     ],
     2: [
       { where: "corner", parity: "odd", hearts: 1, extraSteps: 1, minOpen: 2, maxOpen: 2, blockBetween: true },
@@ -1140,6 +1140,7 @@
     else if (d !== level.min) problems.push("最短應是 " + level.min + " 實際 " + d);
     if (level.chances !== level.min + 3) problems.push("機會應是最短加三");
     if (node && d > 5) problems.push("完成應係五步之內");
+    if (spec.maxFinish && node && d > spec.maxFinish) problems.push("完成應係" + spec.maxFinish + "步之內");
     var open = distOf(level.start, hearts, []);
     if (spec.extraSteps > 0) {
       if (!level.extra.length) problems.push("冇磚");
