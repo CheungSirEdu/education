@@ -361,6 +361,99 @@
     }
     #classSelect, #studentNo, #gateGo, #teacherLink, #teacherPin, #teacherGo, #teacherRefresh { min-height: 44px; font-size: 16px; }
   }
+  #play.is-fs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(210px, 32vw, 380px);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 10px;
+    max-width: none;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    background: var(--paper);
+    overflow: hidden;
+  }
+  #play.is-fs:not(:fullscreen):not(:-webkit-full-screen) {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    height: 100dvh;
+  }
+  #play.is-fs header.bar {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    display: block;
+    background: transparent;
+    padding: 0 0 8px;
+    border-radius: 0;
+  }
+  #play.is-fs .titles { display: none; }
+  #play.is-fs .head-actions { width: 100%; justify-content: stretch; }
+  #play.is-fs .head-actions button {
+    flex: 1;
+    min-height: 48px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 16px;
+  }
+  #play.is-fs .play-main { display: contents; }
+  #play.is-fs .board-wrap {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+  #play.is-fs #board { min-width: 0; }
+  #play.is-fs .panel {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  #play.is-fs .panel > * { flex-shrink: 0; }
+  #play.is-fs #step {
+    align-self: stretch;
+    justify-content: center;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  #play.is-fs #dirSelect,
+  #play.is-fs #go,
+  #play.is-fs #hintBtn {
+    min-height: 64px;
+    font-size: 22px;
+  }
+  #play.is-fs #question { font-size: clamp(18px, 2.2vw, 26px); }
+  @media (max-width: 640px) {
+    #play.is-fs {
+      grid-template-columns: minmax(0, 1fr) minmax(176px, 44vw);
+      column-gap: 8px;
+    }
+    #play.is-fs header.bar { min-width: 0; }
+    #play.is-fs .head-actions { flex-direction: column; }
+    #play.is-fs .head-actions button {
+      width: 100%;
+      min-height: 44px;
+      font-size: 15px;
+    }
+    #play.is-fs #step {
+      align-self: stretch;
+      justify-content: center;
+      max-width: 100%;
+      font-size: 18px;
+      padding: 4px 8px;
+    }
+    #play.is-fs #question { font-size: 15px; min-height: 0; }
+    #play.is-fs #dirSelect,
+    #play.is-fs #go,
+    #play.is-fs #hintBtn { min-height: 46px; font-size: 17px; }
+  }
 </style>
 </head>
 <body>
@@ -447,6 +540,7 @@
         <p>四年級　第17課</p>
       </div>
       <div class="head-actions">
+        <button type="button" id="fullBtn" aria-pressed="false">全螢幕</button>
         <button type="button" id="back">選關</button>
       </div>
     </header>
@@ -2446,18 +2540,74 @@
       openLevel(+btn.dataset.level);
     });
   });
-  document.getElementById("back").addEventListener("click", function () {
+
+  var fullBtn = document.getElementById("fullBtn");
+  var sawRealFs = false;
+
+  function fullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function setFsLayout(on) {
+    playEl.classList.toggle("is-fs", on);
+    fullBtn.textContent = on ? "離開全螢幕" : "全螢幕";
+    fullBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    if (state.screen === "play") {
+      requestAnimationFrame(function () {
+        resizeCanvas();
+        requestAnimationFrame(resizeCanvas);
+      });
+    }
+  }
+
+  function enterFullscreen() {
+    setFsLayout(true);
+    var req = playEl.requestFullscreen || playEl.webkitRequestFullscreen || playEl.webkitRequestFullScreen;
+    if (!req) return;
+    try {
+      var pending = req.call(playEl);
+      if (pending && pending.catch) pending.catch(function () {});
+    } catch (err) {}
+  }
+
+  function leaveFullscreen() {
+    sawRealFs = false;
+    setFsLayout(false);
+    if (!fullscreenElement()) return;
+    var exit = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+    if (!exit) return;
+    try {
+      var pending = exit.call(document);
+      if (pending && pending.catch) pending.catch(function () {});
+    } catch (err) {}
+  }
+
+  function onFullscreenChange() {
+    if (fullscreenElement() === playEl) {
+      sawRealFs = true;
+      setFsLayout(true);
+      return;
+    }
+    if (sawRealFs) leaveFullscreen();
+  }
+
+  document.addEventListener("fullscreenchange", onFullscreenChange);
+  document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+  fullBtn.addEventListener("click", function () {
+    if (playEl.classList.contains("is-fs")) leaveFullscreen();
+    else enterFullscreen();
+  });
+
+  function backToMenu() {
+    leaveFullscreen();
     state.screen = "menu";
     playEl.hidden = true;
     teacherEl.hidden = true;
     menuEl.hidden = false;
-  });
-  document.getElementById("btnMenu").addEventListener("click", function () {
-    state.screen = "menu";
-    playEl.hidden = true;
-    teacherEl.hidden = true;
-    menuEl.hidden = false;
-  });
+  }
+
+  document.getElementById("back").addEventListener("click", backToMenu);
+  document.getElementById("btnMenu").addEventListener("click", backToMenu);
   document.getElementById("btnAgain").addEventListener("click", function () {
     openLevel(state.chapter.id, state.stageIndex);
   });
