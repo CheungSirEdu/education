@@ -518,11 +518,11 @@
       <div class="levels">
         <button class="level" type="button" data-level="1">
           <strong>第1關</strong>
-          <span>自由行　小關1至3兩粒心心，4至5三粒</span>
+          <span>自由行　食一粒心心</span>
         </button>
         <button class="level alt" type="button" data-level="2">
           <strong>第2關</strong>
-          <span>有牆擋住　小關1至3兩粒心心，4至5三粒</span>
+          <span>有牆擋住　食一粒心心</span>
         </button>
         <button class="level green" type="button" data-level="3">
           <strong>第3關</strong>
@@ -593,18 +593,18 @@
   // hearts 係要食晒幾粒。extraSteps 係橙色磚令最短「行」多幾次。機會永遠係最短加 3。
   var STAGE_SPECS = {
     1: [
-      { where: "body", parity: "even", hearts: 2, extraSteps: 0 },
-      { where: "body", parity: "even", hearts: 2, extraSteps: 0 },
-      { where: "body", parity: "even", hearts: 2, extraSteps: 0 },
-      { where: "body", parity: "odd", hearts: 3, extraSteps: 0 },
-      { where: "body", parity: "odd", hearts: 3, extraSteps: 0 }
+      { where: "body", parity: "even", hearts: 1, extraSteps: 0 },
+      { where: "body", parity: "even", hearts: 1, extraSteps: 0 },
+      { where: "body", parity: "even", hearts: 1, extraSteps: 0 },
+      { where: "body", parity: "odd", hearts: 1, extraSteps: 0 },
+      { where: "body", parity: "odd", hearts: 1, extraSteps: 0 }
     ],
     2: [
-      { where: "corner", parity: "odd", hearts: 2, extraSteps: 1 },
-      { where: "corner", parity: "odd", hearts: 2, extraSteps: 1 },
-      { where: "corner", parity: "odd", hearts: 2, extraSteps: 2 },
-      { where: "corner", parity: "odd", hearts: 3, extraSteps: 1 },
-      { where: "corner", parity: "odd", hearts: 3, extraSteps: 2 }
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1 },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1 },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2 },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 1 },
+      { where: "corner", parity: "odd", hearts: 1, extraSteps: 2 }
     ],
     3: [
       { where: "corner", parity: "odd", hearts: 2, extraSteps: 2 },
@@ -1007,8 +1007,7 @@
       body = spec.extraSteps > 0 ? makeWall(spec) : makeOpen(spec.hearts);
     }
     if (!body) {
-      var fallbackHearts = [{ c: 7, r: 3 }, { c: 3, r: 7 }];
-      if (spec.hearts > 2) fallbackHearts.push({ c: 7, r: 7 });
+      var fallbackHearts = [{ c: 7, r: 3 }, { c: 3, r: 7 }, { c: 7, r: 7 }].slice(0, spec.hearts);
       body = makeOpen(spec.hearts) || {
         start: { c: 5, r: 5 },
         hearts: fallbackHearts,
