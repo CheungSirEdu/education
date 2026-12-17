@@ -467,14 +467,14 @@
       <p>開始前請選擇班別，並輸入學號。無須填寫姓名。</p>
       <div class="gate-fields">
         <label for="classSelect">班別</label>
-        <select id="classSelect">
+        <select id="classSelect" autocomplete="off">
           <option value="" selected>請選班別</option>
           <option value="4A">4A</option>
           <option value="4B">4B</option>
           <option value="4C">4C</option>
         </select>
         <label for="studentNo">學號</label>
-        <input id="studentNo" type="text" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="done" placeholder="例如 12" aria-label="學號">
+        <input id="studentNo" name="directions-no" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="例如 12" aria-label="學號" readonly>
         <p id="gateMsg" class="gate-msg"></p>
         <button type="button" id="gateGo">開始</button>
         <button type="button" id="teacherLink">老師後台</button>
@@ -2141,17 +2141,24 @@
     document.getElementById("who").textContent = who.className + "　" + who.no + " 號";
   }
 
+  function scrubNo() {
+    var digits = String(studentNo.value || "").replace(/\D/g, "").slice(0, 2);
+    if (studentNo.value !== digits) studentNo.value = digits;
+  }
+
+  function unlockNo() {
+    if (studentNo.readOnly) studentNo.readOnly = false;
+  }
+
   function showGate() {
     gateEl.hidden = false;
     menuEl.hidden = true;
     playEl.hidden = true;
     teacherEl.hidden = true;
     state.screen = "gate";
-    var who = readWho();
-    if (who) {
-      classSelect.value = who.className;
-      studentNo.value = who.no;
-    }
+    classSelect.value = "";
+    studentNo.value = "";
+    gateMsg.textContent = "";
   }
 
   function enterGame() {
@@ -2177,9 +2184,23 @@
   }
 
   document.getElementById("gateGo").addEventListener("click", enterGame);
+  studentNo.addEventListener("pointerdown", unlockNo);
+  studentNo.addEventListener("touchstart", unlockNo, { passive: true });
+  studentNo.addEventListener("mousedown", unlockNo);
+  studentNo.addEventListener("focus", unlockNo);
+  studentNo.addEventListener("input", scrubNo);
+  studentNo.addEventListener("change", scrubNo);
   studentNo.addEventListener("keydown", function (ev) {
+    unlockNo();
     if (ev.key === "Enter") enterGame();
   });
+  scrubNo();
+  var scrubLeft = 24;
+  var scrubTimer = setInterval(function () {
+    scrubNo();
+    scrubLeft -= 1;
+    if (scrubLeft <= 0) clearInterval(scrubTimer);
+  }, 250);
 
   var SCORE_URL = "https://script.google.com/macros/s/AKfycbwJhLSC1iWTjyRENsVvlQTcrTJVA8IHW3KZXQC2PsoHPetI8P40-0ZMI88RQUxwNXvu/exec";
   var SCORE_TOKEN = "chilin-edu-2026";
